@@ -227,7 +227,9 @@ function render() {
       "go:4",
       '<span class="avatar">W</span><span class="grow"><b>' +
         esc(db.profile) +
-        "</b><small>" + (lan ? "Nätverksversion" : "Lokal version") + "</small></span>" +
+        "</b><small>" +
+        (lan ? "Nätverksversion" : "Lokal version") +
+        "</small></span>" +
         I("chevron-right"),
       "",
       "profile",
@@ -243,29 +245,12 @@ function render() {
       : "";
   app.innerHTML = `<div class="container"><div class="mobile between mobilebar">${logo}<div class="flex">${tag("Lokalt", "green")}${icon("theme:" + Number(!db.dark), db.dark ? "sun" : "moon", "Byt tema", "plain small")}</div></div><header class="between pagehead"><div><h1>${nav[view]}</h1><p class="sub">${[fmt(today) + " " + today.slice(0, 4), "Schema och arbetstid", "Sparade turer och schemakoder", "Underlag för inkomstår " + year, "Profil och appinställningar"][view]}</p></div><div class="flex tools">${tools}${icon("alerts", "bell", "Aviseringar").replace("</button>", (db.passes.some(pending) ? '<span class="dot"></span>' : "") + "</button>")}</div></header>${[home, calendar, registry, declaration, prefs][view]()}</div>`;
 }
-function scene() {
-  let trees = (count, y, col, h) =>
-    Array.from({ length: count }, (_, i) => {
-      let x = (i * 560) / count,
-        s = (0.35 + Math.sin(i * 37) ** 2) * h;
-      return `<path fill="${col}" transform="translate(${x} ${y + Math.sin(i * 0.65) * 3}) scale(${s})" d="M0 0 -7 0 -3 -7 -6 -7 -2 -14 -4 -14 0 -24 4 -14 2 -14 6 -7 3 -7 7 0Z"/>`;
-    }).join("");
-  return `<svg class="scene" viewBox="0 0 560 155" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Lastbil på en skogsväg i månsken"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#114846"/><stop offset="1" stop-color="#a8d7af"/></linearGradient><linearGradient id="beam"><stop stop-color="#ffefae" stop-opacity=".85"/><stop offset="1" stop-color="#ffefae" stop-opacity="0"/></linearGradient></defs>
- <rect width="560" height="155" fill="url(#sky)"/><circle cx="414" cy="48" r="32" fill="#def8b9" opacity=".14"/><circle cx="414" cy="48" r="23" fill="#f3fcd0"/>
- ${Array.from({ length: 30 }, (_, i) => `<circle cx="${(i * 113) % 560}" cy="${(7 + i * 47) % 65}" r="${i % 3 === 0 ? 1.3 : 0.7}" fill="#f8ffe1" opacity=".7"/>`).join("")}
- <path fill="#629f8d" d="M0 58 76 41 181 78 252 54 363 81 462 53 560 65V150H0Z"/><path fill="#408274" d="M0 48 109 76 217 93 316 66 389 84 537 49 560 56V150H0Z"/>
- ${trees(95, 102, "#357365", 0.88)}<path fill="#225c52" d="M0 55 Q150 104 277 96T560 68V155H0Z"/>${trees(58, 117, "#17493f", 1.45)}
- <path fill="#0b332f" d="M0 112H560V155H0Z"/><path stroke="#bce8ae" stroke-width="2" d="M0 119 H560"/><path stroke="#639684" stroke-dasharray="27 21" stroke-width="2" d="M0 131H560"/>
- <g transform="translate(184 48)"><path d="M160 62 280 60 290 76 160 68Z" fill="url(#beam)"/><rect x="0" y="13" width="119" height="47" rx="3" fill="#d4e5cf"/><path fill="#91b9a5" d="M0 55 119 45V60H0Z"/><path fill="#337761" d="M0 47 43 40 95 54 0 57Z"/><rect y="60" width="164" height="6" fill="#071f22"/><path fill="#c0ef82" d="M122 60V18Q145 18 153 26L164 47V63H122Z"/><path fill="#17423d" d="M136 30H152L160 45H136Z"/><path d="M131 30V57H151" fill="none" stroke="#609451"/><rect x="158" y="55" width="7" height="6" fill="#ffefaa"/><path d="M0 59H5" stroke="#ff976b" stroke-width="5"/>${[15, 33, 105, 145].map((x) => `<circle cx="${x}" cy="65" r="9" fill="#092224"/><circle cx="${x}" cy="65" r="4" fill="#99bbac"/>`).join("")}</g>
- <path fill="#082f2b" d="M0 128 Q175 159 350 145 T560 134V155H0Z"/>${trees(
-   9,
-   148,
-   "#082f2b",
-   3.3,
- )
-   .split("/>")
-   .filter((_, i) => [0, 1, 2, 7, 8].includes(i))
-   .join("/>")}/></svg>`;
+function shiftTimeline(p) {
+  return `<div class="shift-line">
+    <div><small>Start</small><b>${esc(p.start)}</b></div>
+    <div class="shift-span">${night(p) ? I("moon") : I("sun")} ${hrs(dur(p))}</div>
+    <div><small>${p.end < p.start ? "Nästa dag" : "Slut"}</small><b>${esc(p.end)}</b></div>
+  </div>`;
 }
 function row(p, confirm = false, travel = false) {
   return `<div class="row"><button class="rowmain" data-a="${travel ? "trip" : "pass"}:${p.id}"><span class="date">${day(p.d)}<em>${ms[mon(p.d)].slice(0, 3)}</em></span><span class="grow"><b>${name(p)}</b><small>${p.freeDay ? "Inget nytt pass" : off(p) ? shortCode(p) : tour(p) ? "Vakt " + number(p) : overtime(p) ? "Övertid " + overtime(p) + " min" : hrs(dur(p)) + " arbete"}</small></span><span class="stamp">${night(p) ? I("moon") : ""}${travel ? cash(amount(p)) : times(p)}</span></button>${confirm ? icon("ok:" + p.id, "check", "Kördes enligt schema", "small approve") : icon((travel ? "trip:" : "pass:") + p.id, "chevron-right", "Visa detaljer", "small plain")}</div>`;
@@ -302,7 +287,7 @@ function home() {
   return `<section class="hero"><svg class="waves" viewBox="0 0 600 220" preserveAspectRatio="none">${wave}</svg><div><div class="flex heroLabel">${I("clock-3")}Bekräftad arbetstid</div><div class="amount">${hrs(tot)}</div>${B("year", "År " + year + I("chevron-down"), "", "year")}</div><div class="bars">${months.map((v, i) => B("month:" + i, `<i style="height:${(v / Math.max(...months, 1)) * 73}%"></i>${cap(ms[i].slice(0, 3))}`, "", "bar " + (i === mon(today) ? "hot" : ""), 'data-tip="' + hrs(v) + '" aria-label="' + ms[i] + " " + hrs(v) + '"')).join("")}</div></section>
  <div class="metrics">${metric("Arbetad tid", hrs(sum(done, dur)), "Bekräftat i " + ms[mon(today)], "clock-3", "", "metric:0")}${metric("Arbetspass", month.length, done.length + " bekräftade", "calendar-days", "blue", "metric:1")}${metric("Nattpass", month.filter(night).length, "Under " + ms[mon(today)], "moon", "violet", "metric:2")}${metric("Rast", hrs(sum(done, (x) => x.rest)), "Bekräftat i " + ms[mon(today)], "coffee", "gold", "metric:3")}</div>
  <div class="cols"><section class="card"><div class="between cardhead"><div class="flex"><h2>Att bekräfta</h2><span class="count">${todo.length}</span></div>${todo.length ? B("batch", "Bekräfta flera", "", "link") : I("circle-check")}</div><div class="rows">${todo.length ? rows(todo.slice(0, 3), true) : `<p class="empty">${list.length ? "Alla tidigare pass är bekräftade." : "Skapa ett pass eller importera ett schema för att börja."}</p>`}${todo.length > 3 ? B("batch", "Visa alla (" + todo.length + ")", "", "link more") : ""}</div></section>
- <section class="card nextcard"><div class="between cardhead"><h2>Nästa pass</h2>${next ? tag(next.d === today ? "I dag" : fmt(next.d), "green") : ""}</div>${next ? scene() + B("pass:" + next.id, `<span class="grow"><small>${fmt(next.d)}</small><h3>${name(next)}</h3><span class="sub">${I("clock-3")}${times(next)} &nbsp;·&nbsp; Vakt ${number(next)}</span></span>${I("chevron-right")}`, "", "next between full") : '<p class="empty">Inga kommande pass.</p>'}</section></div>`;
+ <section class="card nextcard"><div class="between cardhead"><h2>Nästa pass</h2>${next ? tag(next.d === today ? "I dag" : fmt(next.d), "green") : ""}</div>${next ? shiftTimeline(next) + B("pass:" + next.id, `<span class="grow"><small>${fmt(next.d)}</small><h3>${name(next)}</h3><span class="sub">${I("coffee")}${next.rest} min rast · Vakt ${number(next)}</span></span>${I("chevron-right")}`, "", "next between full") : '<p class="empty">Inga kommande pass.</p>'}</section></div>`;
 }
 const weekStart = (s) => add(s, -dow(s)),
   weekNo = (s) => {
@@ -473,10 +458,14 @@ const allowanceOptions = [
   ["varies", "Varierar mellan turerna"],
 ];
 const taxSources = {
-  commute: "https://www.skatteverket.se/privat/skatter/biltrafik/avdragforresortillochfranarbetet.4.3810a01c150939e893f25603.html",
-  shifts: "https://www.skatteverket.se/privat/skatter/bilochtrafik/avdragforresortillochfranarbetet/resormedbilmotorcykelellermopedbil.4.5c281c7015abecc2e203f23d.html#h-Resorvidskiftarbete",
-  trips: "https://www.skatteverket.se/privat/skatter/arbeteinkomst/traktamente.4.dfe345a107ebcc9baf80006547.html",
-  declaration: "https://www.skatteverket.se/privat/deklaration/safyllerduidindeklaration.4.3810a01c150939e893f244dd.html#h-2Avdragtjanst",
+  commute:
+    "https://www.skatteverket.se/privat/skatter/biltrafik/avdragforresortillochfranarbetet.4.3810a01c150939e893f25603.html",
+  shifts:
+    "https://www.skatteverket.se/privat/skatter/bilochtrafik/avdragforresortillochfranarbetet/resormedbilmotorcykelellermopedbil.4.5c281c7015abecc2e203f23d.html#h-Resorvidskiftarbete",
+  trips:
+    "https://www.skatteverket.se/privat/skatter/arbeteinkomst/traktamente.4.dfe345a107ebcc9baf80006547.html",
+  declaration:
+    "https://www.skatteverket.se/privat/deklaration/safyllerduidindeklaration.4.3810a01c150939e893f244dd.html#h-2Avdragtjanst",
   guides: {
     2026: "https://www.skatteverket.se/download/18.1522bf3f19aea8075ba32f7/1765962793651/traktamenten-och-andra-kostnadsersattningar-skv354-utgava-36.pdf#page=11",
   },
@@ -488,7 +477,7 @@ function taxReferences() {
   const guide = taxSources.guides[year];
   const allowance = allowanceOptions.find(([key]) => key === db.allowance)?.[1];
   return `<section class="card pad stack tax-sources" aria-labelledby="tax-heading">
-    <div class="between wrap"><h2 id="tax-heading">Källor hos Skatteverket</h2>${B("year", year + I("chevron-down"))}</div>
+    <div class="between wrap"><h2 id="tax-heading">Källor hos Skatteverket</h2></div>
     <div class="tax-groups">
       <section>
         <h3>2.1 Resor till och från arbetet</h3>
@@ -498,40 +487,13 @@ function taxReferences() {
       <section>
         <h3>2.2 Tjänsteresor</h3>
         ${taxLink(taxSources.trips, "Traktamente och schablonbelopp")}
-        ${guide ? taxLink(guide, "Utan dagtraktamente · " + year + " (PDF, s. 11)") : '<small>Ingen årsspecifik broschyr finns inlagd för ' + year + '.</small>'}
+        ${guide ? taxLink(guide, "Utan dagtraktamente · " + year + " (PDF, s. 11)") : "<small>Ingen årsspecifik broschyr finns inlagd för " + year + ".</small>"}
         <div class="flex wrap"><small>Förval · ${esc(allowance ?? "Ej valt")}</small>${B("go:4", "Ändra", "pencil", "link", 'aria-label="Ändra förval för traktamente"')}</div>
       </section>
     </div>
     <div>${taxLink(taxSources.declaration, "Så fyller du i punkt 2.1 och 2.2")}
     <small>Länkarna öppnas i en ny flik. Kontrollera att uppgifterna gäller inkomstår ${year}.</small></div>
   </section>`;
-}
-function declaration() {
-  const a = inYear().filter((p) => p.done);
-  return (
-    '<div class="stack">' + taxReferences() +
-    '<div class="card pad stack"><h2>Arbetstid per månad</h2>' +
-    '<p class="info gold">Här visas bekräftad arbetstid. Avdragsberäkning och deklarationsunderlag är ännu inte aktiverade.</p>' +
-    ms
-      .map((n, i) =>
-        B(
-          "month:" + i,
-          '<b class="grow">' +
-            cap(n) +
-            "</b>" +
-            hrs(
-              sum(
-                a.filter((p) => mon(p.d) === i),
-                dur,
-              ),
-            ),
-          "",
-          "row",
-        ),
-      )
-      .join("") +
-    "</div></div>"
-  );
 }
 function prefs() {
   return `<div class="card pad stack"><h2>Profil</h2><form data-form="profile" class="stack">${field("profile", "Profilnamn", db.profile, "text", 'required maxlength="28"')}${field("company", "Arbetsgivare", db.company, "text", 'maxlength="50"')}
@@ -559,7 +521,7 @@ function showPass(p) {
   show(
     name(p),
     `<div class="between wrap"><b>${fmt(p.d)} ${p.d.slice(0, 4)}</b>${status(p)}</div><div class="info green stack"><h2>${times(p)}</h2><div>${p.freeDay ? "Inget nytt pass börjar den här dagen." : bankLeave(p) ? (p.vakt || tour(p) ? "Vakt " + number(p) : "") : off(p) ? "Frånvaro · " + number(p) : hrs(dur(p)) + " arbete · " + p.rest + " min rast · Vakt " + number(p)}</div>${timed(p) && p.end < p.start ? '<div class="flex">' + I("moon") + "Slutar " + fmt(add(p.d, 1)).toLowerCase() + "</div>" : ""}</div>
- ${leaveDetail(p)}${sourceLines(p)}${overtime(p) ? tag("Övertid " + overtime(p) + " min", "blue") : ""}${p.comment ? "<div>" + esc(p.comment) + "</div>" : ""}${p.kr && !off(p) ? B("trip:" + p.id, "Visa reseunderlag · " + cash(p.kr), "file-text", "link") : ""}${l ? "<p>Året är låst.</p>" : ""}`,
+ ${leaveDetail(p)}${sourceLines(p)}${overtime(p) ? tag("Övertid " + overtime(p) + " min", "blue") : ""}${p.comment ? "<div>" + esc(p.comment) + "</div>" : ""}${!off(p) && !l ? B("trip:" + p.id, "Granska resor · 2.1 och 2.2", "route", "link") : ""}${l ? "<p>Året är låst.</p>" : ""}`,
     l
       ? ""
       : (!p.done && !off(p)
@@ -728,7 +690,11 @@ function editReg(id, copy) {
               "Veckodag",
               ["Alla dagar", ...ds.map(cap)].map((x) => [x, x]),
               t.days,
-            ) + clockFields(t)) +
+            ) +
+            clockFields(t) +
+            '<details class="tour-travel"><summary>Resor och avstånd · 2.1 och 2.2</summary>' +
+            travelFields({ allowance: db.allowance, ...t.travel }, false) +
+            "</details>") +
         (used
           ? "<small>Posten används i schemat eller ingår i grundregistret. Numret eller koden är låst.</small>"
           : ""),
@@ -740,6 +706,7 @@ function editReg(id, copy) {
       B("close", "Avbryt") +
       submit("Spara"),
   );
+  if (!tab) filterTravelFields($("#edit"));
 }
 const sourceActive = (p) => !!p.blocks && !p.corrected;
 const absenceCodes = ["TB", "KO", "SJ", "SE", "LE"];
@@ -857,7 +824,13 @@ function overlap(v, passes) {
   const [start, end] = range(v);
   return passes.some((x) => {
     // Ledig betyder att inget nytt pass startar den dagen. Ett tidigare nattpass kan fortsätta in på dagen.
-    if (v.freeDay || x.freeDay) return v.d === x.d;
+    if (
+      v.freeDay ||
+      x.freeDay ||
+      (off(v) && !timed(v)) ||
+      (off(x) && !timed(x))
+    )
+      return v.d === x.d;
     const [a, b] = range(x);
     return start < b && a < end;
   });
@@ -1042,6 +1015,42 @@ document.addEventListener("click", async (e) => {
     p = find(n),
     todo = inYear().filter(pending);
   switch (action) {
+    case "recurring":
+      return showRecurring();
+    case "trip":
+      return showTravel(p);
+    case "pdf":
+      return downloadReport();
+    case "lock":
+      return ask(
+        "Lås " + year + "?",
+        "Årets pass och beräkningar sparas som de visas nu. Antal pass att granska: " +
+          annualReport().pending +
+          ". Gula poster ingår inte i beloppen.",
+        "freeze",
+        "Lås året",
+      );
+    case "freeze": {
+      if (year >= +today.slice(0, 4) || db.locked.includes(year)) return;
+      const snapshot = annualReport();
+      return update("Året har låsts.", () => {
+        db.reports ??= {};
+        db.reports[year] = snapshot;
+        db.locked.push(year);
+      });
+    }
+    case "unlock":
+      return ask(
+        "Lås upp " + year + "?",
+        "Den låsta sammanställningen ersätts av en ny beräkning.",
+        "thaw",
+        "Lås upp",
+      );
+    case "thaw":
+      return update("Året är upplåst.", () => {
+        db.locked = db.locked.filter((y) => y !== year);
+        if (db.reports) delete db.reports[year];
+      });
     case "go":
       if (n === 1 && view === 0 && selected.slice(0, 4) != year)
         selected = year + "-" + today.slice(5, 7) + "-01";
@@ -1176,7 +1185,7 @@ document.addEventListener("click", async (e) => {
               : x.t === n),
         )
       )
-        return notify("Posten används i ett låst demoår.");
+        return notify("Posten används i ett låst år.");
       return editReg(s, action === "dup");
     case "delreg":
       return ask(
@@ -1197,7 +1206,8 @@ document.addEventListener("click", async (e) => {
     case "backup":
       return location.assign("/api/backup");
     case "logout":
-      if ((await fetch("/logout", {method: "POST"})).ok) location.replace("/login");
+      if ((await fetch("/logout", { method: "POST" })).ok)
+        location.replace("/login");
       else location.reload();
       return;
     case "undo":
@@ -1208,12 +1218,14 @@ document.addEventListener("click", async (e) => {
 });
 document.addEventListener("input", (e) => {
   let t = e.target;
+  if (t.form?.dataset.form === "travel") previewTravel();
   if (t.type === "search") $("#results").innerHTML = registryRows(t.value);
   if (t.form?.dataset.form === "pass") calc();
   if (t.form?.dataset.form === "import") recount();
 });
 document.addEventListener("change", (e) => {
   let t = e.target;
+  if (t.closest(".travel-fields")) filterTravelFields(t.form);
   if (t.name === "picker" && t.value) {
     t.form.elements.d.value = t.value;
     calc();
@@ -1247,6 +1259,37 @@ document.addEventListener("submit", (e) => {
     id = f.dataset.id,
     v = Object.fromEntries(new FormData(f)),
     fail = (t) => ($("#err").textContent = t);
+  if (type === "recurring") {
+    const choices = recurringTrips().filter(({ p }) => v["p" + p.id]);
+    if (!choices.length) return fail("Markera minst ett pass.");
+    return update("Valda resor har bekräftats.", () => {
+      for (const { p, v: travel } of choices)
+        p.travel = { ...travel, confirmedAt: stockholmNow() };
+    });
+  }
+  if (type === "travel") {
+    const p = find(id);
+    if (!p || locked(p.d) || off(p)) return fail("Resan kan inte ändras.");
+    if (!p.done) return fail("Bekräfta först arbetspasset.");
+    if (
+      sourceActive(p) &&
+      p.blocks.some((b) => absenceCodes.includes(b.code)) &&
+      !v.checkedAbsence
+    )
+      return fail("Kontrollera frånvaron innan du bekräftar resorna.");
+    v.confirmedAt = stockholmNow();
+    if ((p.end < p.start ? add(p.d, 1) : p.d) + "T" + p.end > stockholmNow())
+      return fail("Vänta tills passet har avslutats.");
+    update("Resorna har sparats.", () => {
+      p.travel = v;
+    }).then(() => {
+      if (view === 3) {
+        const panel = document.getElementById("tax-month-" + mon(p.d));
+        if (panel) panel.open = true;
+      }
+    });
+    return;
+  }
   if (type === "profile")
     return update("Profilen har sparats.", () => Object.assign(db, v));
   if (type === "batch") {
@@ -1294,7 +1337,13 @@ document.addEventListener("submit", (e) => {
     if (!v.name || !v.num) return fail("Fyll i båda fälten.");
     if (register().some((x) => x.num === v.num && (id === "" || x.id != id)))
       return fail("Numret eller koden används redan.");
-    if (!tab) v.kr = 0;
+    if (!tab) {
+      v.travel = {};
+      for (const input of f.querySelectorAll(".travel-fields [name]")) {
+        v.travel[input.name] = v[input.name];
+        delete v[input.name];
+      }
+    }
     return update("Registret har sparats.", () =>
       id === ""
         ? register().push({ ...v, id: nextId(register()) })
@@ -1319,6 +1368,13 @@ document.addEventListener("submit", (e) => {
       );
       v.corrected = !!original.corrected || changed;
     }
+    if (
+      original &&
+      ["t", "d", "start", "end", "rest", "code"].some(
+        (k) => v[k] !== original[k],
+      )
+    )
+      v.travel = null;
     if (original && v.t !== original.t)
       v.vakt = db.tours.find((t) => t.id === v.t)?.num || "";
     if (

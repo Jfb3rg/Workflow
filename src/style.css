@@ -623,11 +623,6 @@ main {
 .approve:hover {
   outline: 1px solid var(--accent);
 }
-.scene {
-  display: block;
-  width: 100%;
-  height: 118px;
-}
 .next {
   padding: 17px 23px 22px;
 }
@@ -674,9 +669,6 @@ main {
 .nextcard {
   display: flex;
   flex-direction: column;
-}
-.nextcard .scene {
-  flex: auto;
 }
 .nextcard .cardhead {
   padding-bottom: 18px;
@@ -1129,9 +1121,6 @@ body:has(.login) main {
     font-size: 13px;
     padding: 7px 8px;
   }
-  .nextcard .scene {
-    height: 150px;
-  }
   .container {
     max-width: 760px;
   }
@@ -1321,9 +1310,6 @@ body:has(.login) main {
   .nextcard {
     order: -1;
   }
-  .nextcard .scene {
-    height: 110px;
-  }
   .next {
     padding: 14px 16px;
   }
@@ -1449,9 +1435,6 @@ body:has(.login) main {
   }
   .rowmain .stamp {
     font-size: 14px;
-  }
-  .nextcard .scene {
-    height: 94px;
   }
 }
 @media (max-width: 380px) {
@@ -1611,9 +1594,6 @@ body:has(.login) main {
   .cardhead h2 {
     font-size: 17px;
   }
-  .scene {
-    max-height: 140px;
-  }
 }
 @media (max-width: 380px) {
   .event em {
@@ -1688,4 +1668,84 @@ dialog:has([data-form="import"]) {
 }
 #file {
   max-width: 100%;
+}
+.tax-summary .tax-groups section {
+  border-radius: 14px;
+  padding: 18px;
+  background: var(--ground);
+}
+.tax-summary strong {
+  display: block;
+  font-size: clamp(25px, 3vw, 34px);
+  letter-spacing: -0.04em;
+  color: var(--accent);
+  margin: 4px 0;
+}
+.tax-month,
+.tax-row,
+.tour-travel {
+  border-top: 1px solid var(--line);
+}
+.tax-month summary,
+.tour-travel summary {
+  cursor: pointer;
+  font-weight: 610;
+  padding-top: 12px;
+}
+.tax-month summary small {
+  margin: 4px 0 0 18px;
+}
+.tax-row,
+.travel-fields {
+  padding: 16px 0 4px;
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+.tax-row .link {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.tax-row small {
+  overflow-wrap: anywhere;
+}
+.tax-row .between {
+  font-size: 14px;
+}
+.travel-fields .pair input {
+  min-width: 0;
+  max-width: 100%;
+}
+.travel-fields .pair {
+  align-items: end;
+}
+
+.shift-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 20px;
+  border-block: 1px solid var(--line);
+  padding: 16px 0;
+}
+.shift-line b {
+  font-size: clamp(20px, 2vw, 28px);
+  letter-spacing: -0.04em;
+}
+.shift-line > :last-child {
+  text-align: right;
+}
+.shift-span {
+  flex: 1;
+  background: var(--light);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px;
+  border-radius: 12px;
+  text-align: center;
+}
+.shift-span .i {
+  width: 16px;
+  height: 16px;
 }

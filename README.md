@@ -2,7 +2,7 @@
 
 Svensk schemakalender för Unraid och Docker. Importera ett månadsschema från Medvind, granska arbetspass och följ arbetstid, övertid och frånvaro. Schemat sparas på din egen server.
 
-**Förhandsversion.** Källor till Skatteverkets regler finns i appen. Beräkning av reseavdrag och export av deklarationsunderlag återstår.
+**Förhandsversion.** För inkomstår 2026 kan du granska arbetsresor och inrikes tjänsteresor samt hämta ett preliminärt underlag som PDF.
 
 [MIT-licens](LICENSE) · [Unraid-mall](unraid/workflow.xml) · [Installationsskript](install-unraid.sh) · [Docker-avbild](https://github.com/Jfb3rg/Workflow/pkgs/container/workflow)
 
@@ -42,7 +42,20 @@ För återställning, stoppa containern, flytta undan den befintliga databasen o
 
 Kör `./start.sh` och öppna http://127.0.0.1:8717 på samma dator. Compose använder bara datorns loopback-adress och stänger av inloggningen för den lokala utvecklingsmiljön. Behåll den bindningen när `WF_LAN=0`. Stoppa med `docker compose down`. Databasen finns kvar i `data/workflow.sqlite`.
 
-Lägg till turer i **Turer & koder**. Under **Kalender** kan du registrera och bekräfta pass, ändra tider, ange raster och registrera frånvaro. Översikten visar bekräftad arbetstid. Avdragsberäkning är inte aktiverad.
+Lägg till turer i **Turer & koder**. Under **Kalender** kan du registrera och bekräfta pass, ändra tider, ange raster och registrera frånvaro. Översikten visar bekräftad arbetstid.
+
+## Resor och deklaration
+
+1. Öppna **Turer & koder → Ny tur → Resor och avstånd**. Ange de vanliga resorna för vaktnumret. Du kan fylla i dem även för en befintlig tur.
+2. Bekräfta arbetspasset när du har kontrollerat tiderna. Öppna **Deklaration** och välj år och månad. Välj ett pass för att granska de faktiska resorna. Återkommande resor med färdiga uppgifter kan markeras tillsammans under **Granska sparade turer**.
+3. Kontrollera 2.1 och 2.2 var för sig. Spara med **Bekräfta resor**. Om du ändrar passets tider, kod, datum eller tur behöver du bekräfta resorna på nytt. Ändringar i turregistret lämnar redan bekräftade resor orörda.
+4. Välj **Hämta PDF** för ett lokalt underlag med månadsbelopp, beräkningar per arbetspass och klickbara källor. Du kan låsa avslutade år och låsa upp dem igen.
+
+**2.1 Arbetsresor** gäller egen bil eller kollektivtrafik. Ange bara faktiska enkelresor. En tur och retur över midnatt är två enkelresor. Om du har periodkort måste du själv fördela kostnaden utan dubbelräkning. Kontrollera tidsvinsten per skift. Summan före årsgränsen och det möjliga avdraget efter årsgränsen visas separat.
+
+**2.2 Tjänsteresor** gäller här ökade levnadskostnader vid en inrikes tjänsteresa med en övernattning inom passet. Ange turens verkliga avresa och återkomst, båda avstånden samt om du har haft ökade utgifter. Logi kräver en egen kostnad. Kontrollera att villkoren passar din anställning och din resa.
+
+Grönt visar att de inlagda kontrollerna är uppfyllda. Gult kräver manuell granskning, rött visar ett villkor som inte är uppfyllt och grått betyder frånvaro eller ingen resa. Bara gröna belopp summeras. Andra inkomstår än 2026, årsskiften, traktamente, fria måltider och vissa kombinationer av flera pass kräver manuell bedömning. Kontrollera även specialfall som långa vistelser på samma ort separat. PDF-filen är ett preliminärt underlag, ingen deklaration skickas.
 
 ## Skatteverkets källor
 
@@ -66,7 +79,7 @@ Under **Inställningar → Profil** är **Inget traktamente** förvalt. Ändra v
 
 GitHub Actions testar och bygger efter ändringar på main. Avbilden publiceras med både commit-id och `latest`. Docker bygger gränssnittet från källkoden och installerar beroenden från låsfilerna.
 
-Kör `python3 -m unittest discover -s tests` för schematolkning och installation. För webbläsarprov används Playwright med Chromium och en separat tom testcontainer som publicerar port 8717 på 127.0.0.1:18717. Kör `python3 tests/smoke.py` mot den tillfälliga containern. Testet skapar ett tillfälligt lösenord och fiktiva pass.
+Kör `python3 -m unittest discover -s tests` för schematolkning och installation. Kör `node --test tests/travel.test.js` för resorna. För webbläsarprov används Playwright med Chromium och en separat tom testcontainer som publicerar port 8717 på 127.0.0.1:18717. Kör `python3 tests/smoke.py` mot den tillfälliga containern. Kör även `python3 tests/travel_browser.py` i en egen tom testcontainer med pdftotext installerat på testvärden. Testerna skapar ett tillfälligt lösenord och fiktiva pass.
 
 ## Licens
 

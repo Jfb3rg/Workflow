@@ -23,6 +23,7 @@ jobs:
       - name: Testa schematolkning och Unraid-mall
         run: |
           bash -n install-unraid.sh
+          node --test tests/travel.test.js
           python3 -m unittest discover -s tests -v
           docker compose config --quiet
       - name: Bygg Docker-avbild

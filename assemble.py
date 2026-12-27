@@ -8,6 +8,6 @@ for name in 'layout-dashboard calendar-days route file-text settings moon sun up
  icons[name]=path.read_text().split('>\n',1)[1].split('>',1)[1].split('</svg>')[0].strip()
 font=base64.b64encode((p/'@fontsource-variable/inter/files/inter-latin-wght-normal.woff2').read_bytes()).decode()
 licenses='\n'.join((p/n/'LICENSE').read_text() for n in ('lucide-static','@fontsource-variable/inter'))
-out=P('src/page.html').read_text().replace('STYLEHERE',P('src/style.css').read_text().replace('FONTHERE',font)).replace('JSHERE','const icons='+json.dumps(icons)+';\n'+P('src/app.js').read_text()).replace('LICENSES',licenses.replace('--','–'))
+out=P('src/page.html').read_text().replace('STYLEHERE',P('src/style.css').read_text().replace('FONTHERE',font)).replace('JSHERE','const icons='+json.dumps(icons)+';\n'+'\n'.join(P('src', f).read_text() for f in ('travel.js','declaration.js','app.js'))).replace('LICENSES',licenses.replace('--','–'))
 P('dist').mkdir(exist_ok=True)
 P('dist/index.html').write_text(out)

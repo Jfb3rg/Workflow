@@ -1,0 +1,361 @@
+function stockholmNow() {
+  return new Date()
+    .toLocaleString("sv-SE", { timeZone: "Europe/Stockholm" })
+    .slice(0, 16)
+    .replace(" ", "T");
+}
+function travelFields(v, actual) {
+  const num = (key, title, step = "0.1") =>
+    field(
+      key,
+      title,
+      v[key],
+      "number",
+      'min="0" max="99999" step="' + step + '" inputmode="decimal"',
+    );
+  const choice = (key, title, choices) =>
+    select(key, title, choices, v[key] ?? "");
+  const pair = (a, b) => '<div class="pair">' + a + b + "</div>";
+  const maybe = [
+    ["", "Kontrollera"],
+    ["yes", "Ja"],
+    ["no", "Nej"],
+  ];
+  return (
+    '<div class="stack travel-fields"><h3>2.1 · Till och från arbetet</h3>' +
+    choice("legs", "Antal enkelresor", [
+      ["", "Välj"],
+      ["2", "Tur och retur"],
+      ["1", "Enkel resa"],
+      ["0", "Ingen resa"],
+    ]) +
+    choice("method", "Färdsätt för skiftet", [
+      ["", "Välj"],
+      ["car", "Egen bil · tidsvinst"],
+      ["missing", "Egen bil · kollektivtrafik saknas minst 2 km"],
+      ["transit", "Kollektivtrafik"],
+      ["other", "Annat · manuell kontroll"],
+    ]) +
+    num("km", "Kortaste väg hem–tjänsteställe, km enkel väg") +
+    num("saved", "Regelbunden tidsvinst per arbetsdag, minuter", "1") +
+    num(
+      "fare",
+      "Biljetter för passet, kr (räkna varje kostnad en gång)",
+      "0.01",
+    ) +
+    "<hr><h3>2.2 · Tjänsteresa i Sverige</h3>" +
+    choice("service", "Inrikes tjänsteresa", maybe) +
+    (actual
+      ? field("place", "Resmål", v.place, "text", 'maxlength="60"')
+      : "") +
+    field("purpose", "Syfte med resan", v.purpose, "text", 'maxlength="80"') +
+    pair(
+      field("depart", "Avresa", v.depart, "time"),
+      field("back", "Återkomst", v.back, "time"),
+    ) +
+    choice("nextDay", "Återkomst", [
+      ["1", "Nästa dag"],
+      ["0", "Samma dag"],
+    ]) +
+    "<small>Avresa på passets startdatum. Ange turens verkliga tider och avstånd till resmålet.</small>" +
+    pair(
+      num("homeKm", "Från hemmet, km"),
+      num("baseKm", "Från tjänstestället, km"),
+    ) +
+    choice("allowance", "Traktamente", allowanceOptions) +
+    choice(
+      "extra",
+      "Ökade utgifter och hela natten utanför den vanliga verksamhetsorten",
+      maybe,
+    ) +
+    choice("meals", "Fria måltider", [
+      ["", "Kontrollera"],
+      ["none", "Inga"],
+      ["free", "Ja · manuell kontroll"],
+    ]) +
+    choice("lodging", "Logi", [
+      ["", "Kontrollera"],
+      ["none", "Ingen egen kostnad"],
+      ["actual", "Egen kostnad med underlag"],
+      ["flat", "Egen kostnad, belopp kan inte styrkas"],
+    ]) +
+    num("cost", "Egen logikostnad med underlag, kr", "0.01") +
+    "<small>Övriga fall, exempelvis längre vistelser på samma ort eller utrikesresor, behöver granskas separat.</small></div>"
+  );
+}
+function filterTravelFields(f) {
+  const c = f.elements;
+  const hide = (keys, hidden) => {
+    for (const key of keys) {
+      const el = c[key];
+      if (el) el.closest("label").style.display = hidden ? "none" : "";
+    }
+  };
+  const noTrip = c.service.value !== "yes";
+  hide(["method", "km"], c.legs.value === "0");
+  hide(["saved"], c.legs.value === "0" || c.method.value !== "car");
+  hide(["fare"], c.legs.value === "0" || c.method.value !== "transit");
+  hide(
+    ["place", "purpose", "nextDay", "allowance", "extra", "meals", "lodging"],
+    noTrip,
+  );
+  hide(["cost"], noTrip || c.lodging.value !== "actual");
+  for (const el of f.querySelectorAll(
+    ".travel-fields .pair,.travel-fields small",
+  ))
+    el.style.display = noTrip ? "none" : "";
+}
+function matchedTour(p) {
+  return (
+    tour(p) ||
+    db.tours.find(
+      (t) =>
+        p.vakt &&
+        t.num === p.vakt &&
+        (t.days === "Alla dagar" || t.days === cap(ds[dow(p.d)])),
+    )
+  );
+}
+function travelDraft(p) {
+  const t = matchedTour(p);
+  return p.travel ?? { allowance: db.allowance, place: t?.name, ...t?.travel };
+}
+function severalPasses(p) {
+  return db.passes.some((q) => q.id !== p.id && q.d === p.d && !off(q));
+}
+function resultLine(title, r) {
+  return `<div><div class="between wrap"><b>${title}</b>${taxTag(r)}</div><small>${esc(r.reason)}</small></div>`;
+}
+function taxTag(r) {
+  return tag(
+    r.state === "green"
+      ? cash(r.total)
+      : {
+          gold: "Granska",
+          red: "Ej avdrag",
+          muted: "Ingen resa",
+          future: "Kommande",
+        }[r.state],
+    r.state === "future" ? "blue" : r.state,
+  );
+}
+function showTravel(p) {
+  if (!p || off(p) || locked(p.d)) return;
+  const mixed =
+    sourceActive(p) && p.blocks.some((b) => absenceCodes.includes(b.code));
+  show(
+    "Resor · " + esc(p.d),
+    "<b>" +
+      name(p) +
+      " · " +
+      times(p) +
+      "</b>" +
+      (mixed
+        ? '<div class="info gold">Passet innehåller frånvaro. Kontrollera de verkliga restiderna.</div>' +
+          sourceLines(p)
+        : "") +
+      form(
+        "travel",
+        travelFields(travelDraft(p), true) +
+          '<div class="stack account" id="trip-math" aria-live="polite"></div>' +
+          "<small>Spara bara faktiska resor. Gula poster ingår inte i summorna.</small>" +
+          (mixed
+            ? box(
+                "checkedAbsence",
+                "Jag har kontrollerat resorna mot frånvaron.",
+              )
+            : ""),
+        p.id,
+      ),
+    B("close", "Avbryt") + submit("Bekräfta resor"),
+  );
+  filterTravelFields($("#edit"));
+  previewTravel();
+}
+function previewTravel() {
+  const f = $("#edit"),
+    p = find(f.dataset.id);
+  const x = travelResult(
+    p,
+    Object.fromEntries(new FormData(f)),
+    stockholmNow(),
+    severalPasses(p),
+  );
+  $("#trip-math").innerHTML =
+    resultLine("2.1 Arbetsresor", x.commute) +
+    resultLine("2.2 Tjänsteresor", x.service);
+}
+function annualReport() {
+  if (db.reports?.[year] && db.locked.includes(year)) return db.reports[year];
+  const now = stockholmNow(),
+    rates = ratesByYear[year];
+  const items = inYear().map((p) => ({
+    id: p.id,
+    d: p.d,
+    title: category(p),
+    times: times(p),
+    work: p.done ? dur(p) : 0,
+    off: off(p),
+    done: p.done,
+    travel: p.travel,
+    ...travelResult(p, p.travel, now, severalPasses(p)),
+  }));
+  const totals = (list) => ({
+    work: sum(list, (x) => x.work),
+    gross: moneyRound(sum(list, (x) => x.commute.total)),
+    trips: moneyRound(sum(list, (x) => x.service.total)),
+    pending: list.filter(
+      (x) => x.commute.state === "gold" || x.service.state === "gold",
+    ).length,
+  });
+  const a = totals(items);
+  return {
+    year,
+    items,
+    ...a,
+    threshold: rates?.threshold,
+    net: rates ? moneyRound(Math.max(0, a.gross - rates.threshold)) : null,
+    months: ms.map((n, i) => ({
+      name: cap(n),
+      ...totals(items.filter((x) => mon(x.d) === i)),
+    })),
+  };
+}
+function taxDashboard(a) {
+  const frozen = db.locked.includes(year);
+  const ready = frozen ? 0 : recurringTrips().length;
+  const cards =
+    a.net === null
+      ? '<div class="info gold">Inga kontrollerade belopp för detta år.</div>'
+      : `<div class="tax-groups">
+      <section><h3>2.1 Arbetsresor</h3><strong>${cash(a.gross)}</strong>
+      <small>Före årsgränsen på ${cash(a.threshold)}. Möjligt avdrag efter gränsen är ${cash(a.net)}.</small></section>
+      <section><h3>2.2 Tjänsteresor</h3><strong>${cash(a.trips)}</strong>
+      <small>Ökade levnadskostnader och egen logi för granskade inrikesresor.</small></section>
+    </div>`;
+  return `<section class="card pad stack tax-summary">
+    <div class="between wrap"><h2>Preliminärt underlag</h2>${B("year", year + I("chevron-down"))}</div>
+    ${cards}
+    ${ready ? B("recurring", "Granska sparade turer (" + ready + ")", "list-checks", "btn") : ""}
+    <div class="between wrap"><p class="sub">${a.pending ? a.pending + " pass att granska. Gula belopp saknas i summan." : "Endast bekräftade resor ingår."}</p>
+    <div class="flex wrap">${B("pdf", "Hämta PDF", "download", "btn primary")}${frozen ? B("unlock", "Lås upp", "lock-keyhole-open") : year < +today.slice(0, 4) && a.items.length ? B("lock", "Lås året", "lock-keyhole") : ""}</div></div>
+    </section>`;
+}
+function monthSection(a, m, i) {
+  const entries = a.items.filter((x) => mon(x.d) === i);
+  if (!entries.length) return "";
+  return `<details id="tax-month-${i}" class="tax-month"><summary>${m.name} · ${hrs(m.work)}${m.pending ? " · " + m.pending + " att granska" : ""}
+  <small>2.1 · ${cash(m.gross)} &nbsp; 2.2 · ${cash(m.trips)}</small></summary>
+  ${entries
+    .map((x) => {
+      const action = x.off || !x.done ? "pass:" : "trip:";
+      const title = esc(x.d + " · " + x.title + " · " + x.times);
+      return `<div class="tax-row">
+      ${db.locked.includes(year) ? "<b>" + title + "</b>" : B(action + x.id, title, "chevron-right", "link")}
+      ${x.off ? tag("Frånvaro eller ledighet", "muted") : resultLine("2.1", x.commute) + resultLine("2.2", x.service)}
+      </div>`;
+    })
+    .join("")}</details>`;
+}
+function declaration() {
+  const a = annualReport();
+  return (
+    '<div class="stack">' +
+    taxDashboard(a) +
+    '<section class="card pad stack"><h2>Resor per månad</h2>' +
+    (a.items.length
+      ? "<small>Öppna en månad och välj ett pass för att granska resorna.</small>" +
+        a.months.map((m, i) => monthSection(a, m, i)).join("")
+      : '<p class="sub">Lägg till ett arbetspass eller importera ett schema för att börja.</p>') +
+    "</section>" +
+    taxReferences() +
+    "</div>"
+  );
+}
+async function downloadReport() {
+  try {
+    const a = annualReport();
+    const sources = [
+      taxSources.commute,
+      taxSources.shifts,
+      taxSources.trips,
+      taxSources.declaration,
+      taxSources.guides[year],
+    ].filter(Boolean);
+    const r = await fetch("/api/report", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...a, sources }),
+    });
+    if (r.status === 401) return location.replace("/login");
+    if (!r.ok) throw Error();
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(await r.blob());
+    link.download = "WorkFlow-" + a.year + ".pdf";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  } catch {
+    notify("Kunde inte skapa PDF. Kontrollera anslutningen.");
+  }
+}
+
+function recurringTrips() {
+  const now = stockholmNow(),
+    entries = [];
+  for (const p of inYear()) {
+    if (p.travel || !p.done || off(p) || locked(p.d) || !matchedTour(p)?.travel)
+      continue;
+    if (sourceActive(p) && p.blocks.some((b) => absenceCodes.includes(b.code)))
+      continue;
+    const v = travelDraft(p);
+    const result = travelResult(p, v, now, severalPasses(p));
+    const states = [result.commute.state, result.service.state];
+    if (states.includes("green") && !states.includes("gold"))
+      entries.push({ p, v, ...result });
+  }
+  return entries;
+}
+function showRecurring() {
+  const trips = recurringTrips();
+  if (!trips.length) return notify("Inga färdiga förslag.");
+  show(
+    "Bekräfta resor",
+    '<p class="sub">Kryssa bara för pass där du gjorde resorna precis som i den sparade turen. Öppna avvikande pass separat.</p>' +
+      form(
+        "recurring",
+        trips
+          .map(
+            ({ p, v, commute, service }) =>
+              '<section class="stack account">' +
+              box(
+                "p" + p.id,
+                esc(p.d + " · " + category(p) + " · " + times(p)),
+                false,
+              ) +
+              (v.service === "yes"
+                ? "<small>" +
+                  esc(
+                    v.place +
+                      " · " +
+                      v.depart +
+                      "–" +
+                      v.back +
+                      " · " +
+                      v.homeKm +
+                      " / " +
+                      v.baseKm +
+                      " km",
+                  ) +
+                  "</small>"
+                : "") +
+              resultLine("2.1", commute) +
+              resultLine("2.2", service) +
+              "</section>",
+          )
+          .join(""),
+      ),
+    B("close", "Avbryt") + submit("Bekräfta valda"),
+  );
+}

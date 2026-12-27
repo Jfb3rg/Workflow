@@ -2,6 +2,7 @@
 !requirements.txt
 !server.py
 !medvind.py
+!report.py
 !LICENSE
 !templates/
 !templates/login.html
@@ -10,6 +11,8 @@
 !assemble.py
 !src/
 !src/app.js
+!src/travel.js
+!src/declaration.js
 !src/page.html
 !src/style.css
 !static/

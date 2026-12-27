@@ -1,0 +1,109 @@
+"""Kör i en tom testinstans. Använder endast påhittade uppgifter."""
+
+import secrets
+from pathlib import Path
+from subprocess import check_output
+from tempfile import TemporaryDirectory
+
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as pw, TemporaryDirectory() as out:
+    browser = pw.chromium.launch()
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    page.set_default_timeout(3500)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto("http://127.0.0.1:18717")
+    if page.url.endswith("/login"):
+        password = secrets.token_urlsafe(24)
+        page.fill("[name=password]", password)
+        page.fill("[name=repeat]", password)
+        page.click("form button")
+    page.wait_for_selector(".hero")
+    assert page.evaluate("revision===0")
+
+    def click(action):
+        page.locator(f'[data-a="{action}"]:visible').first.click()
+
+    def fill(name, value):
+        page.fill(f"[name={name}]", value)
+
+    def select(name, value):
+        page.select_option(f"[name={name}]", value)
+
+    def save():
+        page.click('button[form="edit"]')
+        page.wait_for_selector("dialog[open]", state="hidden")
+
+    click("go:2")
+    click("editreg:new")
+    fill("name", "Testort")
+    fill("num", "000789")
+    fill("start", "17:00")
+    fill("end", "07:00")
+    page.click(".tour-travel summary")
+    select("legs", "2")
+    select("method", "car")
+    fill("km", "32")
+    fill("saved", "120")
+    select("service", "yes")
+    fill("purpose", "Leverans")
+    fill("depart", "17:30")
+    fill("back", "06:00")
+    fill("homeKm", "51")
+    fill("baseKm", "60")
+    select("extra", "yes")
+    select("meals", "none")
+    select("lodging", "none")
+    save()
+    click("go:1")
+    click("new")
+    fill("d", "2026-01-03")
+    select("t", "1")
+    page.check("[name=done]")
+    save()
+    click("go:3")
+    page.click(".tax-month summary")
+    click("trip:1")
+    assert "300 kr" in page.inner_text("#trip-math"), page.inner_text("#trip-math")
+    assert page.evaluate(
+        'document.querySelector(".inside").scrollWidth <= document.querySelector(".inside").clientWidth'
+    )
+    save()
+    assert page.evaluate("annualReport().gross===160 && annualReport().trips===300")
+    for w in [320, 390, 1280]:
+        page.set_viewport_size({"width": w, "height": 900})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    with page.expect_download() as download:
+        click("pdf")
+    doc = Path(out) / "tax.pdf"
+    download.value.save_as(doc)
+    text = check_output(["pdftotext", "-layout", doc, "-"]).decode()
+    for part in ["300,00", "160,00", "Testort", "Leverans", "2.1", "2.2"]:
+        assert part in text, text
+    page.reload()
+    page.wait_for_selector(".hero")
+    assert page.evaluate("db.passes[0].travel.homeKm==='51'")
+    click("go:1")
+    click("new")
+    fill("d", "2026-01-05")
+    select("t", "1")
+    page.check("[name=done]")
+    save()
+    click("go:3")
+    click("recurring")
+    assert page.locator("#edit input[type=checkbox]").count() == 1
+    page.check("#edit input[type=checkbox]")
+    save()
+    assert page.evaluate("annualReport().gross===320 && annualReport().trips===600")
+    click("year")
+    click("choose:2026")
+    page.click(".tax-month summary")
+    click("trip:2")
+    select("legs", "0")
+    select("service", "no")
+    save()
+    assert page.evaluate("annualReport().gross===160 && annualReport().trips===300")
+    assert not errors, errors
+    browser.close()
+    print("Resor och PDF OK")

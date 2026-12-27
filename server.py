@@ -5,18 +5,28 @@ import os
 import re
 import secrets
 import sqlite3
-from ipaddress import ip_address
-from urllib.parse import urlsplit
 from contextlib import closing
 from datetime import date
+from ipaddress import ip_address
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from flask import Flask, abort, jsonify, request, send_file, redirect, render_template, session
-from werkzeug.security import check_password_hash, generate_password_hash
+from flask import (
+    Flask,
+    abort,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_file,
+    session,
+)
 from pypdf import PdfReader
 from waitress import serve
+from werkzeug.security import check_password_hash, generate_password_hash
 
-from medvind import read_calendar, DAY
+from medvind import DAY, read_calendar
+from report import create_report
 
 app = Flask(__name__)
 lan = os.environ.get("WF_LAN") == "1"
@@ -139,6 +149,17 @@ def write():
         if changed.rowcount != 1:
             abort(409)
     return jsonify(rev=data["rev"] + 1)
+
+
+@app.post("/api/report")
+def report():
+    data = request.get_json()
+    try:
+        stream = create_report(data)
+    except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
+        abort(400)
+    return send_file(stream, mimetype="application/pdf", as_attachment=True,
+                     download_name=f"WorkFlow-{int(data['year'])}.pdf")
 
 
 @app.get("/api/backup")
