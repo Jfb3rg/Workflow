@@ -26,7 +26,7 @@ jobs:
           python3 -m unittest discover -s tests -v
           docker compose config --quiet
       - name: Bygg Docker-avbild
-        run: docker build --label org.opencontainers.image.revision="$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" .
+        run: docker build --provenance=false --label org.opencontainers.image.revision="$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" .
       - name: Prova tom installation och inloggning
         run: |
           set -eu
