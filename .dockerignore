@@ -1,0 +1,17 @@
+*
+!requirements.txt
+!server.py
+!medvind.py
+!LICENSE
+!templates/
+!templates/login.html
+!package.json
+!package-lock.json
+!assemble.py
+!src/
+!src/app.js
+!src/page.html
+!src/style.css
+!static/
+!static/icon.svg
+!static/workflow.png

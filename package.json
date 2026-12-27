@@ -1,0 +1,12 @@
+{
+  "name": "workflow",
+  "private": true,
+  "scripts": {
+    "assemble": "python3 assemble.py"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "6.0.0",
+    "lucide-static": "1.96.0"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,187 @@
+"""WorkFlow — lokal utvecklingsversion för en användare."""
+import io
+import json
+import os
+import re
+import secrets
+import sqlite3
+from ipaddress import ip_address
+from urllib.parse import urlsplit
+from contextlib import closing
+from datetime import date
+from pathlib import Path
+
+from flask import Flask, abort, jsonify, request, send_file, redirect, render_template, session
+from werkzeug.security import check_password_hash, generate_password_hash
+from pypdf import PdfReader
+from waitress import serve
+
+from medvind import read_calendar, DAY
+
+app = Flask(__name__)
+lan = os.environ.get("WF_LAN") == "1"
+app.config.update(
+    MAX_CONTENT_LENGTH=10 * 1024 * 1024,
+    TRUSTED_HOSTS=None if lan else ["localhost", "127.0.0.1"],
+    SECRET_KEY=secrets.token_bytes(32),
+    SESSION_COOKIE_NAME="workflow_session",
+    SESSION_COOKIE_SAMESITE="Strict",
+)
+root = Path(os.environ.get("WF_DATA", "data"))
+root.mkdir(parents=True, exist_ok=True)
+path = root / "workflow.sqlite"
+with closing(sqlite3.connect(path)) as con:
+    con.executescript("""
+        CREATE TABLE IF NOT EXISTS state (
+            singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+            rev INTEGER NOT NULL,
+            body TEXT NOT NULL CHECK(json_valid(body))
+        );
+        INSERT OR IGNORE INTO state VALUES(1,0,'null');
+        CREATE TABLE IF NOT EXISTS account (
+            singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+            password_hash TEXT NOT NULL
+        );
+    """)
+
+
+@app.before_request
+def local():
+    if lan and request.host.split(":")[0] != "localhost":
+        try:
+            ip_address(urlsplit(request.host_url).hostname)
+        except ValueError:
+            abort(400)
+    if request.method in {"POST", "PUT"} and request.headers.get("Origin") != request.host_url.rstrip("/"):
+        abort(403)
+    if lan and not session.get("authenticated") and request.endpoint not in {"login", "logo_svg", "logo_png"}:
+        if request.path.startswith("/api/"):
+            abort(401)
+        return redirect("/login")
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if not lan:
+        return redirect("/")
+    error = ""
+    with closing(sqlite3.connect(path)) as db, db:
+        row = db.execute("SELECT password_hash FROM account").fetchone()
+        if request.method == "POST":
+            password = request.form.get("password", "")
+            creating = request.form.get("create") == "1"
+            if creating != (row is None):
+                return redirect("/login")
+            if creating:
+                if not 10 <= len(password) <= 256:
+                    error = "Använd mellan 10 och 256 tecken."
+                elif password != request.form.get("repeat"):
+                    error = "Lösenorden stämmer inte överens."
+                elif not db.execute("INSERT OR IGNORE INTO account VALUES (1, ?)",
+                                    (generate_password_hash(password),)).rowcount:
+                    return redirect("/login")
+            elif len(password) > 256 or not check_password_hash(row[0], password):
+                error = "Fel lösenord."
+            if not error:
+                session.clear()
+                session["authenticated"] = True
+                return redirect("/")
+    return render_template("login.html", setup=row is None, error=error)
+
+
+@app.post("/logout")
+def logout():
+    session.clear()
+    return redirect("/login")
+
+
+@app.after_request
+def no_cache(response):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Frame-Options"] = "DENY"
+    return response
+
+
+@app.get("/")
+def index():
+    return send_file("dist/index.html")
+
+
+@app.get("/icon.svg")
+def logo_svg():
+    return app.send_static_file("icon.svg")
+
+
+@app.get("/workflow.png")
+@app.get("/favicon.ico")
+def logo_png():
+    return app.send_static_file("workflow.png")
+
+
+@app.get("/api/state")
+def read():
+    with closing(sqlite3.connect(path)) as db:
+        rev, body = db.execute("SELECT rev,body FROM state").fetchone()
+    return jsonify(rev=rev, db=json.loads(body), lan=lan)
+
+
+@app.put("/api/state")
+def write():
+    data = request.get_json()
+    body = data.get("db")
+    if not isinstance(body, dict) or not all(isinstance(body.get(k), list) for k in ("passes", "tours", "codes")):
+        abort(400)
+    with closing(sqlite3.connect(path)) as db, db:
+        changed = db.execute(
+            "UPDATE state SET body=?,rev=rev+1 WHERE rev=?",
+            (json.dumps(body, allow_nan=False), data.get("rev")),
+        )
+        if changed.rowcount != 1:
+            abort(409)
+    return jsonify(rev=data["rev"] + 1)
+
+
+@app.get("/api/backup")
+def backup():
+    with closing(sqlite3.connect(path)) as db:
+        body = db.serialize()
+    return send_file(io.BytesIO(body), mimetype="application/octet-stream", as_attachment=True,
+                     download_name=f"workflow-{date.today()}.sqlite")
+
+
+# Strikt första format. Rader med annan utformning måste granskas separat.
+line_re = re.compile(
+    r"(\d{4}-\d{2}-\d{2})\s+(\d{1,10})\s+([0-2]\d[:.]\d{2})"
+    r"\s*(?:[-–—]|\s)\s*([0-2]\d[:.]\d{2})(?:\s+(?:rast\s+)?(\d{1,3})(?:\s*min)?)?", re.I
+)
+
+
+@app.post("/api/pdf")
+def parse():
+    rows, skipped = [], []
+    try:
+        reader = PdfReader(io.BytesIO(request.get_data()))
+        raw = [page.extract_text() or "" for page in reader.pages]
+        if any(DAY.search(text) or "medvind" in text.lower() for text in raw):
+            layout = [page.extract_text(extraction_mode="layout", layout_mode_space_vertically=False)
+                      for page in reader.pages]
+            return jsonify(read_calendar(layout))
+        for text in raw:
+            for line in text.splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                match = line_re.fullmatch(line)
+                if not match:
+                    skipped.append(line[:140])
+                    continue
+                day, number, start, end, rest = match.groups()
+                rows.append(dict(d=day, num=number, start=start.replace(".", ":"),
+                                 end=end.replace(".", ":"), rest=int(rest) if rest else None))
+    except Exception:
+        return jsonify(error="PDF-filen kunde inte läsas."), 422
+    return jsonify(rows=rows, skipped=skipped[:60], ignored=len(skipped))
+
+
+if __name__ == "__main__":
+    serve(app, host=os.environ.get("WF_BIND", "127.0.0.1"), port=8717)

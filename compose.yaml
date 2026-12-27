@@ -1,0 +1,10 @@
+services:
+  workflow:
+    build: .
+    environment:
+      WF_LAN: "0"
+    labels:
+      net.unraid.docker.icon: "http://127.0.0.1:8717/workflow.png"
+    ports: ["127.0.0.1:8717:8717"]
+    volumes: ["./data:/app/data"]
+    user: "${WF_UID:-1000}:${WF_GID:-1000}"

@@ -1,0 +1,51 @@
+name: Bygg och publicera WorkFlow
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: workflow-main
+  cancel-in-progress: true
+jobs:
+  docker:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      IMAGE: ghcr.io/jfb3rg/workflow
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Testa schematolkning och Unraid-mall
+        run: |
+          bash -n install-unraid.sh
+          python3 -m unittest discover -s tests -v
+          docker compose config --quiet
+      - name: Bygg Docker-avbild
+        run: docker build --label org.opencontainers.image.revision="$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" .
+      - name: Prova tom installation och inloggning
+        run: |
+          set -eu
+          docker run -d --name workflow --cap-drop=ALL --security-opt=no-new-privileges \
+            -p 127.0.0.1:18717:8717 "$IMAGE:$GITHUB_SHA"
+          trap 'docker rm -f workflow' EXIT
+          url=http://127.0.0.1:18717
+          curl -fsS --retry 5 --retry-all-errors "$url/login" | grep -q 'Skapa ditt lösenord'
+          python3 tests/check_icon.py "$url"
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/backup")" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/state")" = 401
+          pass=$(openssl rand -hex 16)
+          curl -fsS -H "Origin: $url" -c "$RUNNER_TEMP/cookies" -d "create=1&password=$pass&repeat=$pass" "$url/login"
+          curl -fsS -b "$RUNNER_TEMP/cookies" "$url/api/state" | python3 -c 'import json,sys; assert json.load(sys.stdin)["db"] is None'
+      - name: Publicera på GitHub Container Registry
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:latest"
+          docker push "$IMAGE:latest"
