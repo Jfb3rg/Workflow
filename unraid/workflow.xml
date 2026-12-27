@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Container version="2">
+  <Name>workflow</Name>
+  <Repository>ghcr.io/jfb3rg/workflow:latest</Repository>
+  <Registry>https://github.com/Jfb3rg/Workflow/pkgs/container/workflow</Registry>
+  <Network>bridge</Network>
+  <Privileged>false</Privileged>
+  <Overview>Svensk schemakalender med PDF-import, turer och arbetstid. Öppna WebUI via serverns IP och välj lösenord direkt på ett betrott lokalt nät.</Overview>
+  <WebUI>http://[IP]:[PORT:8717]/</WebUI>
+  <Icon>https://raw.githubusercontent.com/Jfb3rg/Workflow/main/static/workflow.png</Icon>
+  <ExtraParams>--cap-drop=ALL --security-opt=no-new-privileges</ExtraParams>
+  <Config Name="Webbport" Target="8717" Default="8717" Mode="tcp" Type="Port" Display="always" Required="true">8717</Config>
+  <Config Name="Data" Target="/app/data" Default="/mnt/user/appdata/workflow" Mode="rw" Type="Path" Display="always" Required="true">/mnt/user/appdata/workflow</Config>
+  <Config Name="Tidszon" Target="TZ" Default="Europe/Stockholm" Type="Variable" Display="advanced">Europe/Stockholm</Config>
+</Container>
