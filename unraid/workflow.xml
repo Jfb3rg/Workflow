@@ -11,5 +11,6 @@
   <ExtraParams>--cap-drop=ALL --security-opt=no-new-privileges</ExtraParams>
   <Config Name="Webbport" Target="8717" Default="8717" Mode="tcp" Type="Port" Display="always" Required="true">8717</Config>
   <Config Name="Data" Target="/app/data" Default="/mnt/user/appdata/workflow" Mode="rw" Type="Path" Display="always" Required="true">/mnt/user/appdata/workflow</Config>
+  <Config Name="Säkerhetskopior (valfritt)" Target="/backup" Default="" Mode="rw" Type="Path" Display="always" Required="false" Mask="false" Description="Välj en privat, skrivbar mapp för WorkFlow. Lämna tomt för standardmappen i Data."/>
   <Config Name="Tidszon" Target="TZ" Default="Europe/Stockholm" Type="Variable" Display="advanced">Europe/Stockholm</Config>
 </Container>
