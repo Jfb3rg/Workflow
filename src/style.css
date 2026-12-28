@@ -1749,3 +1749,18 @@ dialog:has([data-form="import"]) {
   width: 16px;
   height: 16px;
 }
+textarea {
+  resize: vertical;
+  min-width: 0;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  background: var(--ground);
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+  border-radius: 9px;
+}
+.tax-sources .link {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}

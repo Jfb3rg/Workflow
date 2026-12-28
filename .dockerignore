@@ -12,6 +12,7 @@
 !src/
 !src/app.js
 !src/travel.js
+!src/rules.js
 !src/declaration.js
 !src/page.html
 !src/style.css

@@ -9,14 +9,17 @@ const context = {
     addEventListener() {},
   },
   Date,
+  URL,
 };
-const { run, annual, overlap } = vm.runInNewContext(
-  fs.readFileSync("src/travel.js", "utf8") +
+const { run, annual, overlap, init, rates, draft, report } = vm.runInNewContext(
+  fs.readFileSync("src/rules.js", "utf8") +
+    "\n" +
+    fs.readFileSync("src/travel.js", "utf8") +
     "\n" +
     fs.readFileSync("src/declaration.js", "utf8") +
     "\n" +
     app +
-    "\n({run:travelResult, annual:passes=>{db={...seed(),passes}; year=2026; return annualReport()},overlap})",
+    "\n({run:travelResult, annual:passes=>{db={...seed(),passes}; year=2026; return annualReport()},overlap,init:(y,params)=>{year=y;db={...seed(),...params};upgradeLockedReports()},rates:usableRates,draft:travelDraft,report:annualReport})",
   context,
 );
 const p = {
@@ -122,4 +125,56 @@ test("Årsgränsen dras en gång från 2.1, aldrig från 2.2", () => {
   assert.equal(a.gross, 16000);
   assert.equal(a.net, 1000);
   assert.equal(a.trips, 30000);
+});
+
+test("Årsregler för 2027 och eget testår med separat schablon", () => {
+  const example = {
+    verified: true,
+    perMil: 31.5,
+    threshold: 10000,
+    day: 350,
+    half: 175,
+    night: 175,
+  };
+  init(2028, { rules: { 2028: example } });
+  assert.equal(rates(2027).threshold, 15000);
+  assert.equal(rates(2027).perMil, 25);
+  assert.equal(rates(2029), null);
+  const x = run(
+    { ...p, d: "2028-03-19" },
+    { ...v, lodging: "flat" },
+    "2029-01-03T08:00",
+  );
+  assert.equal(x.commute.total, 201.6);
+  assert.equal(x.service.total, 525);
+  assert.equal(
+    run({ ...p, d: "2027-12-31" }, v, "2028-01-01T10:00").service.state,
+    "gold",
+  );
+  init(2027, { rules: { 2027: { ...example, verified: false } } });
+  assert.equal(rates(2027), null);
+  assert.equal(report().net, null);
+});
+test("Förval fyller tomma äldre turer och lämnar bekräftade resor orörda", () => {
+  const t = { id: 1, travel: { km: "", legs: "", method: "", service: "no" } };
+  init(2027, { commute: { km: "22", legs: "2", method: "car" }, tours: [t] });
+  assert.equal(draft({ ...p, t: 1 }).km, "22");
+  assert.equal(draft({ ...p, t: 1, travel: v }).km, "32");
+  assert.equal(draft({ ...p, t: 1, previousTravel: { km: "41" } }).km, "41");
+  assert.equal(draft({ ...p, t: 1 }).service, "no");
+});
+test("Äldre årslås behåller 2026 års regler och kontrollerar saknade underlag", () => {
+  init(2026, {
+    locked: [2026],
+    reports: { 2026: { net: 40, year: 2026, gross: 15040 } },
+  });
+  assert.equal(report().gross, 15040);
+  assert.equal(report().sources.length, 5);
+  assert.equal(report().rule.half, 150);
+  init(2027, { locked: [2027], reports: { 2027: { net: null, year: 2027 } } });
+  assert.equal(report().rule, null);
+  assert.equal(report().sources.length, 4);
+  init(2026, { locked: [2026] });
+  assert.equal(report().missing, true);
+  assert.equal(rates(2026), null);
 });

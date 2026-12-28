@@ -1,7 +1,4 @@
 // Svenska inrikesresor med en övernattning. Andra situationer granskas manuellt.
-const ratesByYear = {
-  2026: { perMil: 25, threshold: 15000, day: 300, half: 150, night: 150 },
-};
 const decision = (state, reason, total = 0) => ({ state, reason, total });
 const review = (reason) => decision("gold", reason);
 const excluded = (reason) => decision("red", reason);
@@ -106,8 +103,8 @@ function serviceCost(v, rates, p) {
 function travelResult(p, v, now, multiple = false) {
   const both = (r) => ({ commute: r, service: r });
   if (off(p) || dur(p) <= 0) return both(skipped("Ledighet eller frånvaro"));
-  const rates = ratesByYear[p.d.slice(0, 4)];
-  if (!rates) return both(review("Årets regler är inte inlagda."));
+  const rates = usableRates(p.d.slice(0, 4));
+  if (!rates) return both(review("Kontrollerade belopp för året saknas."));
   const end = p.end < p.start ? add(p.d, 1) : p.d;
   if (end.slice(0, 4) !== p.d.slice(0, 4))
     return both(review("Årsskifte. Fördela resan manuellt."));

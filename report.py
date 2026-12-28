@@ -1,6 +1,7 @@
 """Lokal PDF för beräkningarna som visas i deklarationsvyn."""
 
 from io import BytesIO
+from urllib.parse import urlsplit
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.utils import simpleSplit
@@ -54,7 +55,9 @@ def create_report(a):
     page()
     if a["net"] is None:
         line(
-            "Årets regler är inte inlagda. Underlaget kräver manuell kontroll.",
+            "Beloppen är ett utkast. Underlaget kräver manuell kontroll."
+            if a.get("rule")
+            else "Årets regler är inte inlagda. Underlaget kräver manuell kontroll.",
             12,
             accent,
             True,
@@ -72,6 +75,14 @@ def create_report(a):
         y -= 8
         line("2.2   Tjänsteresor     " + money(a["trips"]), 14, accent, True)
         line("Ökade levnadskostnader och egen logi vid inrikesresor.")
+    rule = a.get("rule")
+    if rule and a["net"] is not None:
+        line(
+            f"Egen bil {money(rule['perMil'])}/mil · Hel dag {money(rule['day'])} · "
+            f"Halv dag {money(rule['half'])} · Nattschablon {money(rule['night'])}",
+            9,
+            muted,
+        )
     line(f"Pass att granska: {a['pending']}", 10, muted)
     y -= 22
     for m in [None, *a["months"]]:
@@ -92,19 +103,26 @@ def create_report(a):
             write(x, val, 10, accent if m is None else ink, m is None, x > 40)
         y -= 20
     y -= 16
-    line("Källor hos Skatteverket", 13, ink, True)
-    labels = [
-        "Resor till och från arbetet",
-        "Tidsvinst vid skiftarbete",
-        "Traktamente",
-        "Deklaration, punkt 2.1 och 2.2",
-        f"SKV 354, {year}, sidan 11",
-    ]
-    for title, url in zip(labels, a["sources"]):
-        if url.startswith("https://www.skatteverket.se/"):
+    line("Skatteverket och årskällor", 13, ink, True)
+    for source in a["sources"]:
+        url = source["url"]
+        parsed = urlsplit(url)
+        if (
+            parsed.scheme != "https"
+            or not parsed.hostname
+            or parsed.username
+            or parsed.password
+        ):
+            continue
+        for title in simpleSplit(source["label"], "Helvetica", 10, 510):
+            if y < 62:
+                page()
             write(40, title, 10, accent)
-            c.linkURL(url, (40, y - 3, 295, y + 11))
-            y -= 19
+            c.linkURL(url, (40, y - 3, 554, y + 11))
+            y -= 18
+        if source.get("custom"):
+            for start in range(0, len(url), 90):
+                line(url[start : start + 90], 8, muted)
     rows = [r for r in a["items"] if not r["off"]]
     if rows:
         page()

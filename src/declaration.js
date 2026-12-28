@@ -4,7 +4,7 @@ function stockholmNow() {
     .slice(0, 16)
     .replace(" ", "T");
 }
-function travelFields(v, actual) {
+function travelInputs(v) {
   const num = (key, title, step = "0.1") =>
     field(
       key,
@@ -15,14 +15,11 @@ function travelFields(v, actual) {
     );
   const choice = (key, title, choices) =>
     select(key, title, choices, v[key] ?? "");
-  const pair = (a, b) => '<div class="pair">' + a + b + "</div>";
-  const maybe = [
-    ["", "Kontrollera"],
-    ["yes", "Ja"],
-    ["no", "Nej"],
-  ];
+  return { num, choice };
+}
+function commuteFields(v) {
+  const { num, choice } = travelInputs(v);
   return (
-    '<div class="stack travel-fields"><h3>2.1 · Till och från arbetet</h3>' +
     choice("legs", "Antal enkelresor", [
       ["", "Välj"],
       ["2", "Tur och retur"],
@@ -42,7 +39,20 @@ function travelFields(v, actual) {
       "fare",
       "Biljetter för passet, kr (räkna varje kostnad en gång)",
       "0.01",
-    ) +
+    )
+  );
+}
+function travelFields(v, actual) {
+  const { num, choice } = travelInputs(v);
+  const pair = (a, b) => '<div class="pair">' + a + b + "</div>";
+  const maybe = [
+    ["", "Kontrollera"],
+    ["yes", "Ja"],
+    ["no", "Nej"],
+  ];
+  return (
+    '<div class="stack travel-fields"><h3>2.1 · Till och från arbetet</h3>' +
+    commuteFields(v) +
     "<hr><h3>2.2 · Tjänsteresa i Sverige</h3>" +
     choice("service", "Inrikes tjänsteresa", maybe) +
     (actual
@@ -91,10 +101,12 @@ function filterTravelFields(f) {
       if (el) el.closest("label").style.display = hidden ? "none" : "";
     }
   };
-  const noTrip = c.service.value !== "yes";
+
   hide(["method", "km"], c.legs.value === "0");
   hide(["saved"], c.legs.value === "0" || c.method.value !== "car");
   hide(["fare"], c.legs.value === "0" || c.method.value !== "transit");
+  if (!c.service) return;
+  const noTrip = c.service.value !== "yes";
   hide(
     ["place", "purpose", "nextDay", "allowance", "extra", "meals", "lodging"],
     noTrip,
@@ -116,9 +128,16 @@ function matchedTour(p) {
     )
   );
 }
+const commuteKeys = ["legs", "method", "km", "saved", "fare"];
+function tourDefaults(t) {
+  const values = { ...t?.travel };
+  // Tidigare versioner sparade tomma fält även när turen saknade pendlingsuppgifter.
+  if (!commuteKeys.some((k) => values[k])) Object.assign(values, db.commute);
+  return { allowance: db.allowance, ...values };
+}
 function travelDraft(p) {
   const t = matchedTour(p);
-  return p.travel ?? { allowance: db.allowance, place: t?.name, ...t?.travel };
+  return p.travel ?? p.previousTravel ?? { place: t?.name, ...tourDefaults(t) };
 }
 function severalPasses(p) {
   return db.passes.some((q) => q.id !== p.id && q.d === p.d && !off(q));
@@ -150,6 +169,9 @@ function showTravel(p) {
       " · " +
       times(p) +
       "</b>" +
+      (p.previousTravel
+        ? '<div class="info gold">Passet har ändrats. Kontrollera dina tidigare reseuppgifter innan du bekräftar dem igen.</div>'
+        : "") +
       (mixed
         ? '<div class="info gold">Passet innehåller frånvaro. Kontrollera de verkliga restiderna.</div>' +
           sourceLines(p)
@@ -186,9 +208,21 @@ function previewTravel() {
     resultLine("2.2 Tjänsteresor", x.service);
 }
 function annualReport() {
-  if (db.reports?.[year] && db.locked.includes(year)) return db.reports[year];
+  if (db.locked.includes(year)) {
+    const saved = db.reports?.[year];
+    if (saved) return saved;
+    return {
+      year,
+      items: [],
+      months: [],
+      net: null,
+      rule: null,
+      sources: [],
+      missing: true,
+    };
+  }
   const now = stockholmNow(),
-    rates = ratesByYear[year];
+    rates = usableRates(year);
   const items = inYear().map((p) => ({
     id: p.id,
     d: p.d,
@@ -211,6 +245,8 @@ function annualReport() {
   const a = totals(items);
   return {
     year,
+    rule: yearRule(year) ?? null,
+    sources: yearSources(year, yearRule(year)),
     items,
     ...a,
     threshold: rates?.threshold,
@@ -224,8 +260,9 @@ function annualReport() {
 function taxDashboard(a) {
   const frozen = db.locked.includes(year);
   const ready = frozen ? 0 : recurringTrips().length;
-  const cards =
-    a.net === null
+  const cards = a.missing
+    ? '<div class="info gold">Låst årsunderlag saknas. Kontrollera säkerhetskopian innan du låser upp.</div>'
+    : a.net === null
       ? '<div class="info gold">Inga kontrollerade belopp för detta år.</div>'
       : `<div class="tax-groups">
       <section><h3>2.1 Arbetsresor</h3><strong>${cash(a.gross)}</strong>
@@ -236,9 +273,10 @@ function taxDashboard(a) {
   return `<section class="card pad stack tax-summary">
     <div class="between wrap"><h2>Preliminärt underlag</h2>${B("year", year + I("chevron-down"))}</div>
     ${cards}
+    ${a.net === null && !frozen ? B("rule:" + year, "Ange eller kontrollera årets belopp", "pencil") : ""}
     ${ready ? B("recurring", "Granska sparade turer (" + ready + ")", "list-checks", "btn") : ""}
     <div class="between wrap"><p class="sub">${a.pending ? a.pending + " pass att granska. Gula belopp saknas i summan." : "Endast bekräftade resor ingår."}</p>
-    <div class="flex wrap">${B("pdf", "Hämta PDF", "download", "btn primary")}${frozen ? B("unlock", "Lås upp", "lock-keyhole-open") : year < +today.slice(0, 4) && a.items.length ? B("lock", "Lås året", "lock-keyhole") : ""}</div></div>
+    <div class="flex wrap">${a.missing ? "" : B("pdf", "Hämta PDF", "download", "btn primary")}${frozen ? B("unlock", "Lås upp", "lock-keyhole-open") : year < +today.slice(0, 4) && a.items.length ? B("lock", "Lås året", "lock-keyhole") : ""}</div></div>
     </section>`;
 }
 function monthSection(a, m, i) {
@@ -268,20 +306,15 @@ function declaration() {
         a.months.map((m, i) => monthSection(a, m, i)).join("")
       : '<p class="sub">Lägg till ett arbetspass eller importera ett schema för att börja.</p>') +
     "</section>" +
-    taxReferences() +
+    taxReferences(a) +
     "</div>"
   );
 }
 async function downloadReport() {
   try {
     const a = annualReport();
-    const sources = [
-      taxSources.commute,
-      taxSources.shifts,
-      taxSources.trips,
-      taxSources.declaration,
-      taxSources.guides[year],
-    ].filter(Boolean);
+    if (a.missing) return;
+    const sources = a.sources ?? yearSources(year, yearRule(year));
     const r = await fetch("/api/report", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -305,7 +338,14 @@ function recurringTrips() {
   const now = stockholmNow(),
     entries = [];
   for (const p of inYear()) {
-    if (p.travel || !p.done || off(p) || locked(p.d) || !matchedTour(p)?.travel)
+    if (
+      p.travel ||
+      p.previousTravel ||
+      !p.done ||
+      off(p) ||
+      locked(p.d) ||
+      !matchedTour(p)?.travel
+    )
       continue;
     if (sourceActive(p) && p.blocks.some((b) => absenceCodes.includes(b.code)))
       continue;

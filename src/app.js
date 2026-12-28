@@ -121,6 +121,7 @@ async function load() {
     lan = !!data.lan;
     db = data.db ?? seed();
     db.allowance ??= "none";
+    upgradeLockedReports();
     revision = data.rev;
     render();
   } catch {
@@ -176,7 +177,10 @@ async function update(message, fn) {
           : "Ändringen kunde inte sparas.",
       );
     revision = (await r.json()).rev;
-    undo = before;
+    undo =
+      JSON.stringify(db.locked) === JSON.stringify(before.locked)
+        ? before
+        : null;
     modal.close();
     render();
     notify(message);
@@ -244,6 +248,7 @@ function render() {
         ) + B("new", "Nytt pass", "plus", "btn primary")
       : "";
   app.innerHTML = `<div class="container"><div class="mobile between mobilebar">${logo}<div class="flex">${tag("Lokalt", "green")}${icon("theme:" + Number(!db.dark), db.dark ? "sun" : "moon", "Byt tema", "plain small")}</div></div><header class="between pagehead"><div><h1>${nav[view]}</h1><p class="sub">${[fmt(today) + " " + today.slice(0, 4), "Schema och arbetstid", "Sparade turer och schemakoder", "Underlag för inkomstår " + year, "Profil och appinställningar"][view]}</p></div><div class="flex tools">${tools}${icon("alerts", "bell", "Aviseringar").replace("</button>", (db.passes.some(pending) ? '<span class="dot"></span>' : "") + "</button>")}</div></header>${[home, calendar, registry, declaration, prefs][view]()}</div>`;
+  if (view === 4) filterTravelFields($('[data-form="profile"]'));
 }
 function shiftTimeline(p) {
   return `<div class="shift-line">
@@ -473,32 +478,38 @@ const taxSources = {
 function taxLink(url, label) {
   return `<a class="link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}${I("external-link")}</a>`;
 }
-function taxReferences() {
-  const guide = taxSources.guides[year];
+function taxReferences(a) {
+  const sources = a.sources ?? yearSources(year, yearRule(year));
+  const links = (group) =>
+    sources
+      .filter((s) => s.group === group && sourceURL(s.url))
+      .map((s) => taxLink(s.url, s.label))
+      .join("");
+
   const allowance = allowanceOptions.find(([key]) => key === db.allowance)?.[1];
   return `<section class="card pad stack tax-sources" aria-labelledby="tax-heading">
-    <div class="between wrap"><h2 id="tax-heading">Källor hos Skatteverket</h2></div>
+    <div class="between wrap"><h2 id="tax-heading">Skatteverket och årskällor</h2></div>
     <div class="tax-groups">
       <section>
         <h3>2.1 Resor till och från arbetet</h3>
-        ${taxLink(taxSources.commute, "Reseavdrag och beloppsgränser")}
-        ${taxLink(taxSources.shifts, "Tidsvinst vid skiftarbete")}
+        ${links("commute")}
       </section>
       <section>
         <h3>2.2 Tjänsteresor</h3>
-        ${taxLink(taxSources.trips, "Traktamente och schablonbelopp")}
-        ${guide ? taxLink(guide, "Utan dagtraktamente · " + year + " (PDF, s. 11)") : "<small>Ingen årsspecifik broschyr finns inlagd för " + year + ".</small>"}
+        ${links("service")}
         <div class="flex wrap"><small>Förval · ${esc(allowance ?? "Ej valt")}</small>${B("go:4", "Ändra", "pencil", "link", 'aria-label="Ändra förval för traktamente"')}</div>
       </section>
     </div>
-    <div>${taxLink(taxSources.declaration, "Så fyller du i punkt 2.1 och 2.2")}
+    <div>${links("general")}
     <small>Länkarna öppnas i en ny flik. Kontrollera att uppgifterna gäller inkomstår ${year}.</small></div>
   </section>`;
 }
 function prefs() {
-  return `<div class="card pad stack"><h2>Profil</h2><form data-form="profile" class="stack">${field("profile", "Profilnamn", db.profile, "text", 'required maxlength="28"')}${field("company", "Arbetsgivare", db.company, "text", 'maxlength="50"')}
+  return `<div class="stack"><div class="card pad stack"><h2>Profil</h2><form data-form="profile" class="stack">${field("profile", "Profilnamn", db.profile, "text", 'required maxlength="28"')}${field("company", "Arbetsgivare", db.company, "text", 'maxlength="50"')}
+  <hr><h3>Mina arbetsresor</h3><p class="sub">Förval för nya turer och egna pass. Du kan ändra dem för varje resa. Sparade turer och bekräftade resor behåller sina uppgifter.</p>
+  <div class="stack travel-fields">${commuteFields(db.commute ?? {})}</div>
   ${select("allowance", "Traktamente från arbetsgivaren", allowanceOptions, db.allowance)}
-  <div><button class="btn primary">Spara profil</button></div></form>${lan ? B("logout", "Logga ut", "log-out") : ""}<hr><h3>Utseende</h3>${seg("theme", [I("sun") + "Ljust", I("moon") + "Mörkt"], +db.dark)}<hr><h3>Lokal lagring i SQLite</h3><div class="flex wrap">${B("backup", "Hämta säkerhetskopia", "database")}${B("undo", "Ångra senaste ändring", "undo-2", "btn", undo ? "" : "disabled")}</div></div>`;
+  <div><button class="btn primary">Spara profil</button></div></form></div>${rulesPanel()}<div class="card pad stack">${lan ? B("logout", "Logga ut", "log-out") : ""}<hr><h3>Utseende</h3>${seg("theme", [I("sun") + "Ljust", I("moon") + "Mörkt"], +db.dark)}<hr><h3>Lokal lagring i SQLite</h3><div class="flex wrap">${B("backup", "Hämta säkerhetskopia", "database")}${B("undo", "Ångra senaste ändring", "undo-2", "btn", undo ? "" : "disabled")}</div></div></div>`;
 }
 function show(title, body, foot = "") {
   modal.innerHTML = `<header class="between"><h2>${title}</h2>${icon("close", "x", "Stäng", "small plain")}</header><div class="inside stack">${body}</div>${foot ? '<footer class="flex wrap">' + foot + "</footer>" : ""}`;
@@ -607,7 +618,10 @@ function editPass(p, copy = false) {
     '<div class="info green" id="math"></div>' +
     "</section>" +
     field("comment", "Anteckning", v.comment, "text", 'maxlength="140"') +
-    box("done", "Bekräftat pass", !!p && p.done && !copy);
+    box("done", "Bekräftat pass", !!p && p.done && !copy) +
+    (p?.travel && !copy
+      ? "<small>Om du ändrar passet behöver du bekräfta resorna på nytt. Vid byte av tur används den nya turens uppgifter.</small>"
+      : "");
   show(
     p && !copy ? "Ändra pass" : "Nytt pass",
     form("pass", body, p && !copy ? p.id : ""),
@@ -693,7 +707,7 @@ function editReg(id, copy) {
             ) +
             clockFields(t) +
             '<details class="tour-travel"><summary>Resor och avstånd · 2.1 och 2.2</summary>' +
-            travelFields({ allowance: db.allowance, ...t.travel }, false) +
+            travelFields(tourDefaults(t), false) +
             "</details>") +
         (used
           ? "<small>Posten används i schemat eller ingår i grundregistret. Numret eller koden är låst.</small>"
@@ -1015,6 +1029,10 @@ document.addEventListener("click", async (e) => {
     p = find(n),
     todo = inYear().filter(pending);
   switch (action) {
+    case "rule":
+      return editRule(n);
+    case "copy-rates":
+      return copyRates();
     case "recurring":
       return showRecurring();
     case "trip":
@@ -1070,6 +1088,7 @@ document.addEventListener("click", async (e) => {
             year,
             year + 1,
             +today.slice(0, 4),
+            ...ruleYears(),
             ...db.passes.map((p) => +p.d.slice(0, 4)),
           ]),
         ]
@@ -1218,6 +1237,15 @@ document.addEventListener("click", async (e) => {
 });
 document.addEventListener("input", (e) => {
   let t = e.target;
+  if (
+    t.form?.dataset.form === "rule" &&
+    !["verified", "links"].includes(t.name)
+  ) {
+    t.form.elements.verified.checked = false;
+    if (t.name === "incomeYear") $("#rate-hint").textContent = "";
+  }
+  if (t.form?.dataset.form === "reg" && t.closest(".travel-fields"))
+    t.form.dataset.travelChanged = "yes";
   if (t.form?.dataset.form === "travel") previewTravel();
   if (t.type === "search") $("#results").innerHTML = registryRows(t.value);
   if (t.form?.dataset.form === "pass") calc();
@@ -1282,6 +1310,7 @@ document.addEventListener("submit", (e) => {
       return fail("Vänta tills passet har avslutats.");
     update("Resorna har sparats.", () => {
       p.travel = v;
+      delete p.previousTravel;
     }).then(() => {
       if (view === 3) {
         const panel = document.getElementById("tax-month-" + mon(p.d));
@@ -1290,8 +1319,13 @@ document.addEventListener("submit", (e) => {
     });
     return;
   }
-  if (type === "profile")
-    return update("Profilen har sparats.", () => Object.assign(db, v));
+  if (type === "rule") return saveRule(v, id, fail);
+  if (type === "profile") {
+    const { profile, company, allowance, ...commute } = v;
+    return update("Profilen har sparats.", () =>
+      Object.assign(db, { profile, company, allowance, commute }),
+    );
+  }
   if (type === "batch") {
     let a = inYear().filter((p) => pending(p) && v["p" + p.id]);
     return a.length ? approve(a) : fail("Markera minst ett pass.");
@@ -1343,6 +1377,7 @@ document.addEventListener("submit", (e) => {
         v.travel[input.name] = v[input.name];
         delete v[input.name];
       }
+      if (id && !f.dataset.travelChanged) delete v.travel;
     }
     return update("Registret har sparats.", () =>
       id === ""
@@ -1373,8 +1408,13 @@ document.addEventListener("submit", (e) => {
       ["t", "d", "start", "end", "rest", "code"].some(
         (k) => v[k] !== original[k],
       )
-    )
+    ) {
+      v.previousTravel =
+        v.t === original.t
+          ? (original.travel ?? original.previousTravel ?? null)
+          : null;
       v.travel = null;
+    }
     if (original && v.t !== original.t)
       v.vakt = db.tours.find((t) => t.id === v.t)?.num || "";
     if (
