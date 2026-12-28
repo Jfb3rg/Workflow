@@ -13,8 +13,8 @@ stoppa() {
 
 namn=workflow
 standardport=8717
-url=https://raw.githubusercontent.com/Jfb3rg/Workflow/0e8249efac9ad82ed8fec64a6d04b7b168ac4b20/unraid/workflow.xml
-summa=58d73ed6db24c5ede27f84d0d63f64f73da99548a4e71b0bf21ddc1c7685eb7e
+url=https://raw.githubusercontent.com/Jfb3rg/Workflow/b7111c44d2e2ccca2ac96a05aab16759f0e9b307/unraid/workflow.xml
+summa=6b6c0620ab75609dfc3438df2c832800e6faffcccc07076f48a00c210e0af2b5
 case "${1-}" in
     -h|--help)
         echo "Använd bash install-unraid.sh [port]. Standard är 8717. Du startar själv containern i Unraid."
