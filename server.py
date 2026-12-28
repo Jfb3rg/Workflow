@@ -5,6 +5,7 @@ import os
 import re
 import secrets
 import sqlite3
+import threading
 from contextlib import closing
 from datetime import date
 from ipaddress import ip_address
@@ -25,6 +26,7 @@ from pypdf import PdfReader
 from waitress import serve
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from backups import LIMIT, BackupError, Backups, validate_state
 from medvind import DAY, read_calendar
 from report import create_report
 
@@ -55,8 +57,13 @@ with closing(sqlite3.connect(path)) as con:
     """)
 
 
+copies = Backups(path)
+
+
 @app.before_request
 def local():
+    if request.endpoint == "restore_backup":
+        request.max_content_length = LIMIT + 1024 * 64
     if lan and request.host.split(":")[0] != "localhost":
         try:
             ip_address(urlsplit(request.host_url).hostname)
@@ -132,15 +139,17 @@ def logo_png():
 def read():
     with closing(sqlite3.connect(path)) as db:
         rev, body = db.execute("SELECT rev,body FROM state").fetchone()
-    return jsonify(rev=rev, db=json.loads(body), lan=lan)
+    return jsonify(rev=rev, db=json.loads(body), lan=lan, backupWarning=copies.cfg["error"])
 
 
 @app.put("/api/state")
 def write():
     data = request.get_json()
     body = data.get("db")
-    if not isinstance(body, dict) or not all(isinstance(body.get(k), list) for k in ("passes", "tours", "codes")):
-        abort(400)
+    try:
+        validate_state(body)
+    except BackupError as err:
+        return jsonify(error=str(err)), 400
     with closing(sqlite3.connect(path)) as db, db:
         changed = db.execute(
             "UPDATE state SET body=?,rev=rev+1 WHERE rev=?",
@@ -160,6 +169,44 @@ def report():
         abort(400)
     return send_file(stream, mimetype="application/pdf", as_attachment=True,
                      download_name=f"WorkFlow-{int(data['year'])}.pdf")
+
+
+@app.route("/api/backups", methods=["GET", "POST"])
+def manage_backups():
+    try:
+        if request.method == "POST":
+            data = request.get_json()
+            if not isinstance(data, dict):
+                abort(400)
+            action = data.get("action")
+            if action == "configure":
+                copies.configure(data)
+            elif action == "check":
+                copies.check(data.get("target"))
+                return jsonify(ok=True)
+            elif action == "create":
+                copies.create()
+            else:
+                abort(400)
+        return jsonify(copies.status())
+    except BackupError as err:
+        return jsonify(error=str(err)), 400
+    except (OSError, sqlite3.Error):
+        return jsonify(error="Mappen kunde inte användas. Kontrollera sökväg, skrivbehörighet och ledigt utrymme."), 400
+
+
+@app.post("/api/backups/restore")
+def restore_backup():
+    try:
+        if "file" in request.files:
+            blob = request.files["file"].stream.read(LIMIT+1)
+        else:
+            blob = copies.file(request.form.get("target"), request.form.get("name", ""))
+        return jsonify(copies.restore(blob, request.form.get("rev"), request.form.get("digest")))
+    except BackupError as err:
+        return jsonify(error=str(err)), 400
+    except (OSError, sqlite3.Error):
+        return jsonify(error="Kunde inte läsa kopian eller skapa skyddskopian. Inga uppgifter ändrades."), 400
 
 
 @app.get("/api/backup")
@@ -205,4 +252,5 @@ def parse():
 
 
 if __name__ == "__main__":
+    threading.Thread(target=copies.run, name="workflow-backup", daemon=True).start()
     serve(app, host=os.environ.get("WF_BIND", "127.0.0.1"), port=8717)

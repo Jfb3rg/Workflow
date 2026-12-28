@@ -119,6 +119,7 @@ async function load() {
     if (!r.ok) throw Error();
     const data = await r.json();
     lan = !!data.lan;
+    backupWarning = data.backupWarning || "";
     db = data.db ?? seed();
     db.allowance ??= "none";
     upgradeLockedReports();
@@ -248,6 +249,7 @@ function render() {
         ) + B("new", "Nytt pass", "plus", "btn primary")
       : "";
   app.innerHTML = `<div class="container"><div class="mobile between mobilebar">${logo}<div class="flex">${tag("Lokalt", "green")}${icon("theme:" + Number(!db.dark), db.dark ? "sun" : "moon", "Byt tema", "plain small")}</div></div><header class="between pagehead"><div><h1>${nav[view]}</h1><p class="sub">${[fmt(today) + " " + today.slice(0, 4), "Schema och arbetstid", "Sparade turer och schemakoder", "Underlag för inkomstår " + year, "Profil och appinställningar"][view]}</p></div><div class="flex tools">${tools}${icon("alerts", "bell", "Aviseringar").replace("</button>", (db.passes.some(pending) ? '<span class="dot"></span>' : "") + "</button>")}</div></header>${[home, calendar, registry, declaration, prefs][view]()}</div>`;
+  if (view === 4) refreshBackups();
   if (view === 4) filterTravelFields($('[data-form="profile"]'));
 }
 function shiftTimeline(p) {
@@ -289,7 +291,7 @@ function home() {
       "",
       "card metric",
     );
-  return `<section class="hero"><svg class="waves" viewBox="0 0 600 220" preserveAspectRatio="none">${wave}</svg><div><div class="flex heroLabel">${I("clock-3")}Bekräftad arbetstid</div><div class="amount">${hrs(tot)}</div>${B("year", "År " + year + I("chevron-down"), "", "year")}</div><div class="bars">${months.map((v, i) => B("month:" + i, `<i style="height:${(v / Math.max(...months, 1)) * 73}%"></i>${cap(ms[i].slice(0, 3))}`, "", "bar " + (i === mon(today) ? "hot" : ""), 'data-tip="' + hrs(v) + '" aria-label="' + ms[i] + " " + hrs(v) + '"')).join("")}</div></section>
+  return `${backupWarning ? '<div class="info gold between wrap" role="alert">' + esc(backupWarning) + B("go:4", "Säkerhetskopior", "settings") + "</div>" : ""}<section class="hero"><svg class="waves" viewBox="0 0 600 220" preserveAspectRatio="none">${wave}</svg><div><div class="flex heroLabel">${I("clock-3")}Bekräftad arbetstid</div><div class="amount">${hrs(tot)}</div>${B("year", "År " + year + I("chevron-down"), "", "year")}</div><div class="bars">${months.map((v, i) => B("month:" + i, `<i style="height:${(v / Math.max(...months, 1)) * 73}%"></i>${cap(ms[i].slice(0, 3))}`, "", "bar " + (i === mon(today) ? "hot" : ""), 'data-tip="' + hrs(v) + '" aria-label="' + ms[i] + " " + hrs(v) + '"')).join("")}</div></section>
  <div class="metrics">${metric("Arbetad tid", hrs(sum(done, dur)), "Bekräftat i " + ms[mon(today)], "clock-3", "", "metric:0")}${metric("Arbetspass", month.length, done.length + " bekräftade", "calendar-days", "blue", "metric:1")}${metric("Nattpass", month.filter(night).length, "Under " + ms[mon(today)], "moon", "violet", "metric:2")}${metric("Rast", hrs(sum(done, (x) => x.rest)), "Bekräftat i " + ms[mon(today)], "coffee", "gold", "metric:3")}</div>
  <div class="cols"><section class="card"><div class="between cardhead"><div class="flex"><h2>Att bekräfta</h2><span class="count">${todo.length}</span></div>${todo.length ? B("batch", "Bekräfta flera", "", "link") : I("circle-check")}</div><div class="rows">${todo.length ? rows(todo.slice(0, 3), true) : `<p class="empty">${list.length ? "Alla tidigare pass är bekräftade." : "Skapa ett pass eller importera ett schema för att börja."}</p>`}${todo.length > 3 ? B("batch", "Visa alla (" + todo.length + ")", "", "link more") : ""}</div></section>
  <section class="card nextcard"><div class="between cardhead"><h2>Nästa pass</h2>${next ? tag(next.d === today ? "I dag" : fmt(next.d), "green") : ""}</div>${next ? shiftTimeline(next) + B("pass:" + next.id, `<span class="grow"><small>${fmt(next.d)}</small><h3>${name(next)}</h3><span class="sub">${I("coffee")}${next.rest} min rast · Vakt ${number(next)}</span></span>${I("chevron-right")}`, "", "next between full") : '<p class="empty">Inga kommande pass.</p>'}</section></div>`;
@@ -505,11 +507,11 @@ function taxReferences(a) {
   </section>`;
 }
 function prefs() {
-  return `<div class="stack"><div class="card pad stack"><h2>Profil</h2><form data-form="profile" class="stack">${field("profile", "Profilnamn", db.profile, "text", 'required maxlength="28"')}${field("company", "Arbetsgivare", db.company, "text", 'maxlength="50"')}
+  return `<div class="stack"><section class="card pad stack" id="backups">${backupPanel()}</section><div class="card pad stack"><h2>Profil</h2><form data-form="profile" class="stack">${field("profile", "Profilnamn", db.profile, "text", 'required maxlength="28"')}${field("company", "Arbetsgivare", db.company, "text", 'maxlength="50"')}
   <hr><h3>Mina arbetsresor</h3><p class="sub">Förval för nya turer och egna pass. Du kan ändra dem för varje resa. Sparade turer och bekräftade resor behåller sina uppgifter.</p>
   <div class="stack travel-fields">${commuteFields(db.commute ?? {})}</div>
   ${select("allowance", "Traktamente från arbetsgivaren", allowanceOptions, db.allowance)}
-  <div><button class="btn primary">Spara profil</button></div></form></div>${rulesPanel()}<div class="card pad stack">${lan ? B("logout", "Logga ut", "log-out") : ""}<hr><h3>Utseende</h3>${seg("theme", [I("sun") + "Ljust", I("moon") + "Mörkt"], +db.dark)}<hr><h3>Lokal lagring i SQLite</h3><div class="flex wrap">${B("backup", "Hämta säkerhetskopia", "database")}${B("undo", "Ångra senaste ändring", "undo-2", "btn", undo ? "" : "disabled")}</div></div></div>`;
+  <div><button class="btn primary">Spara profil</button></div></form></div>${rulesPanel()}<div class="card pad stack">${lan ? B("logout", "Logga ut", "log-out") : ""}<hr><h3>Utseende</h3>${seg("theme", [I("sun") + "Ljust", I("moon") + "Mörkt"], +db.dark)}<hr><div class="flex wrap">${B("undo", "Ångra senaste ändring", "undo-2", "btn", undo ? "" : "disabled")}</div></div></div>`;
 }
 function show(title, body, foot = "") {
   modal.innerHTML = `<header class="between"><h2>${title}</h2>${icon("close", "x", "Stäng", "small plain")}</header><div class="inside stack">${body}</div>${foot ? '<footer class="flex wrap">' + foot + "</footer>" : ""}`;
@@ -873,6 +875,7 @@ let importRows = [];
 modal.addEventListener("close", () => {
   if (!modal.open) {
     importRows = [];
+    restoreChoice = null;
     modal.replaceChildren();
   }
 });
@@ -1028,6 +1031,7 @@ document.addEventListener("click", async (e) => {
     n = Number(s),
     p = find(n),
     todo = inYear().filter(pending);
+  if (action.startsWith("backup-")) return handleBackup(action, n);
   switch (action) {
     case "rule":
       return editRule(n);
@@ -1253,6 +1257,12 @@ document.addEventListener("input", (e) => {
 });
 document.addEventListener("change", (e) => {
   let t = e.target;
+  if (t.id === "restore-file" && t.files[0]) {
+    const file = t.files[0];
+    t.value = "";
+    return backupAction(() => previewRestore(file));
+  }
+  if (t.name === "target" && $("#probe")) $("#probe").textContent = "";
   if (t.closest(".travel-fields")) filterTravelFields(t.form);
   if (t.name === "picker" && t.value) {
     t.form.elements.d.value = t.value;
@@ -1287,6 +1297,16 @@ document.addEventListener("submit", (e) => {
     id = f.dataset.id,
     v = Object.fromEntries(new FormData(f)),
     fail = (t) => ($("#err").textContent = t);
+  if (type === "backup-settings")
+    return backupAction(() =>
+      saveBackup({
+        action: "configure",
+        target: v.target,
+        clock: v.clock,
+        enabled: !!v.enabled,
+        keep: Number(v.keep),
+      }),
+    );
   if (type === "recurring") {
     const choices = recurringTrips().filter(({ p }) => v["p" + p.id]);
     if (!choices.length) return fail("Markera minst ett pass.");

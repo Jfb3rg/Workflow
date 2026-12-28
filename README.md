@@ -13,7 +13,7 @@ Svensk schemakalender för Unraid och Docker. Importera ett månadsschema från 
 Öppna **Terminal** i Unraid. Klistra in kommandot och tryck på **Enter**.
 
 ```bash
-(f=$(mktemp) && trap 'rm -f -- "$f"' EXIT && curl -qfsS --max-time 45 https://raw.githubusercontent.com/Jfb3rg/Workflow/defdecc2d9a5a76b3a676968478af0f39b11f931/install-unraid.sh -o "$f" && echo "a1fa1a2fea1f36983df65998adb641605255f154f2528ccf9a058b1a99c68b1c  $f" | sha256sum -c - && bash "$f")
+(f=$(mktemp) && trap 'rm -f -- "$f"' EXIT && curl -qfsS --max-time 45 https://raw.githubusercontent.com/Jfb3rg/Workflow/0cf9e17d2b427fe6ce2b20e0660198e00fd1154c/install-unraid.sh -o "$f" && echo "c6487e380eece543c5b43f1884144d3992672de1b38a0921f05133a6f7ada2de  $f" | sha256sum -c - && bash "$f")
 ```
 
 Skriptet förbereder en ny installation. Det kontrollerar Docker och porten, lägger till mallen och skapar en tom datamapp. Det stannar om mallen eller datamappen redan finns. Om porten är upptagen kan du byta slutet av kommandot från `bash "$f")` till exempelvis `bash "$f" 8877)`.
@@ -27,20 +27,42 @@ När du ser **Klart!**, öppna **Docker → Add Container**. Välj **workflow** 
 | Repository | `ghcr.io/jfb3rg/workflow:latest` |
 | Webbport | `8717` |
 | Data | `/mnt/user/appdata/workflow` |
+| Säkerhetskopior (valfritt) | Välj en privat, skrivbar mapp på servern |
 
 ### 3. Öppna WorkFlow
 
 Klicka på WorkFlow-ikonen under **Docker** och välj **WebUI**. Öppna via serverns IP-adress. Välj ett unikt lösenord direkt. Den första besökaren kan skapa lösenordet. Använd bara ett betrott lokalt nät eftersom webbgränssnittet körs över HTTP. Öppna inte porten mot internet.
 
-## Uppdatering och säkerhetskopia
+## Uppdatering och säkerhetskopior
 
-Hämta en kopia via **Inställningar → Hämta säkerhetskopia** före uppdatering. Skydda kopian som ditt schema. Den innehåller även lösenordshashen för nätverksversionen. Välj **Check for Updates** under Docker i Unraid och uppdatera WorkFlow. Behåll mappningen av Data. Efter omstart loggar du in igen.
+Hämta en kopia via **Inställningar → Hämta säkerhetskopia** före uppdatering. Välj **Check for Updates** under Docker i Unraid och uppdatera WorkFlow. Behåll mappningen av Data. Efter omstart loggar du in igen.
 
-För återställning, stoppa containern, flytta undan den befintliga databasen och lägg kopian som `workflow.sqlite` i datamappen. Kontrollera att användaren med UID 1000 har skrivrättighet. Starta sedan containern.
+### Välj egen backupmapp i Unraid
+
+1. Öppna **Docker → workflow → Edit**. Välj en privat mapp under **Säkerhetskopior (valfritt)**, gärna på en annan disk. Mappen behöver vara skrivbar för UID 1000.
+2. Om du redan installerat WorkFlow och fältet saknas, välj **Add another Path, Port, Variable, Label or Device → Path**. Ange namnet **Säkerhetskopior**, skriv `/backup` under **Container Path** och välj din mapp under **Host Path**. Välj **Read/Write**. Låt den befintliga mappningen för Data vara kvar.
+3. Klicka på **Apply** och öppna WorkFlow igen. Gå till **Inställningar → Säkerhetskopior → Mapp och schema**. Välj **Unraid · /backup**, tryck på **Kontrollera mapp** och spara. Testet skriver, läser och tar bort en tillfällig fil.
+4. Välj **Skapa kopia nu** och kontrollera att filen hamnat i rätt mapp. **Hämta säkerhetskopia** laddar i stället ned en aktuell kopia till din enhet.
+
+Utan egen mapp används `backups` under Data. WorkFlow väljer en ansluten `/backup` vid start om du inte redan sparat ett mappval. Om din valda mapp senare saknas avbryts kopieringen. WorkFlow använder en dold markörfil för att känna igen den externa mappen. Om du byter mapp, kontrollera och spara valet igen. Du kan också själv välja **Datamappen · backups** för att gå tillbaka. Äldre kopior flyttas inte.
+
+### Automatiska kopior
+
+Som standard sparas en kopia om dagen kl. 03.00 svensk tid när det finns sparade uppgifter. Om containern startar senare samma dag görs kopieringen vid start. Webbläsaren kan vara stängd. Vid fel försöker appen på nytt efter tio minuter. Du kan ändra tiden, stänga av automatiken eller behålla 1–365 automatiska kopior. Standard är 30.
+
+När en ny automatisk kopia har kontrollerats rensas äldre automatiska kopior för samma installation i den valda mappen. Manuella kopior och skyddskopior lämnas kvar. Filerna är okrypterade SQLite-kopior med privata uppgifter och i nätverksversionen även lösenordshash. Förvara dem skyddat.
+
+### Återställ i appen
+
+Välj **Inställningar → Säkerhetskopior → Återställ**. Välj en serverkopia eller en betrodd WorkFlow-fil från din enhet (högst 32 MB). Granska filnamn och antal poster innan du väljer **Återställ nu**. Appen skapar först en skyddskopia i vald mapp. Skulle det misslyckas avbryts återställningen. Kalender, turer, profil och årsunderlag återställs. Nuvarande inloggning och backupinställningar behålls.
+
+Vid en nyinstallation med tom datamapp skapar du först ett lösenord och återställer sedan dina uppgifter i appen. Ha kvar originalkopian tills du har kontrollerat resultatet.
 
 ## Lokal utveckling med Docker Compose
 
 Kör `./start.sh` och öppna http://127.0.0.1:8717 på samma dator. Compose använder bara datorns loopback-adress och stänger av inloggningen för den lokala utvecklingsmiljön. Behåll den bindningen när `WF_LAN=0`. Stoppa med `docker compose down`. Databasen finns kvar i `data/workflow.sqlite`.
+
+För en egen backupmapp med Compose, kör `BACKUP_PATH=/absolut/sökväg ./start.sh` med en befintlig skrivbar mapp. Ange samma variabel vid nästa start.
 
 Lägg till turer i **Turer & koder**. Under **Kalender** kan du registrera och bekräfta pass, ändra tider, ange raster och registrera frånvaro. Översikten visar bekräftad arbetstid.
 
@@ -90,7 +112,7 @@ Under **Inställningar → Mina arbetsresor** är **Inget traktamente** förvalt
 
 GitHub Actions testar och bygger efter ändringar på main. Avbilden publiceras med både commit-id och `latest`. Docker bygger gränssnittet från källkoden och installerar beroenden från låsfilerna.
 
-Kör `python3 -m unittest discover -s tests` för schematolkning och installation. Kör `node --test tests/travel.test.js` för resorna. För webbläsarprov används Playwright med Chromium och en separat tom testcontainer som publicerar port 8717 på 127.0.0.1:18717. Kör `python3 tests/smoke.py` mot den tillfälliga containern. Kör även `python3 tests/travel_browser.py` i en egen tom testcontainer med pdftotext installerat på testvärden. Kör `python3 tests/years_browser.py` med pypdf för att kontrollera egna år, PDF-länkar och låsta belopp i ytterligare en tom testcontainer. Testerna skapar ett tillfälligt lösenord och fiktiva pass.
+Kör `python3 -m unittest discover -s tests` för schematolkning och installation. Kör `node --test tests/travel.test.js` för resorna. För webbläsarprov används Playwright med Chromium och en separat tom testcontainer som publicerar port 8717 på 127.0.0.1:18717. Kör `python3 tests/smoke.py` mot den tillfälliga containern. Kör även `python3 tests/travel_browser.py` i en egen tom testcontainer med pdftotext installerat på testvärden. Kör `python3 tests/years_browser.py` med pypdf för att kontrollera egna år, PDF-länkar och låsta belopp i ytterligare en tom testcontainer. Kör `python3 tests/backup_browser.py` i en egen tom testcontainer med en skrivbar testmapp på `/backup`. Testerna skapar ett tillfälligt lösenord och fiktiva pass.
 
 ## Licens
 

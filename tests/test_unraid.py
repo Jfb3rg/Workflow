@@ -57,6 +57,8 @@ stat() {
             self.assertEqual((port.get("Target"), port.get("Default"), port.text),
                              ("8717", "9876", "9876"))
             self.assertEqual(xml.findtext("Config[@Type='Path']"), "/mnt/user/appdata/workflow")
+            backup=xml.find("Config[@Target='/backup']")
+            self.assertEqual((backup.get("Mode"),backup.get("Required"),backup.get("Default")),("rw","false",""))
             existing = data / "test"
             existing.write_text("test")
             self.assertNotEqual(run(8717).returncode, 0)

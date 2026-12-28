@@ -26,6 +26,7 @@ jobs:
           node --test tests/travel.test.js
           python3 -m unittest discover -s tests -v
           docker compose config --quiet
+          BACKUP_PATH=/tmp docker compose -f compose.yaml -f compose.backup.yaml config --quiet
       - name: Bygg Docker-avbild
         run: docker build --provenance=false --label org.opencontainers.image.revision="$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" .
       - name: Prova tom installation och inloggning
@@ -39,6 +40,7 @@ jobs:
           python3 tests/check_icon.py "$url"
           test "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/backup")" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/state")" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/backups")" = 401
           pass=$(openssl rand -hex 16)
           curl -fsS -H "Origin: $url" -c "$RUNNER_TEMP/cookies" -d "create=1&password=$pass&repeat=$pass" "$url/login"
           curl -fsS -b "$RUNNER_TEMP/cookies" "$url/api/state" | python3 -c 'import json,sys; assert json.load(sys.stdin)["db"] is None'

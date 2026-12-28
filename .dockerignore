@@ -1,6 +1,8 @@
 *
 !requirements.txt
 !server.py
+!backups.py
+!src/backups.js
 !medvind.py
 !report.py
 !LICENSE

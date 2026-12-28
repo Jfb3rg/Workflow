@@ -1764,3 +1764,36 @@ textarea {
   overflow-wrap: anywhere;
   max-width: 100%;
 }
+.backup-path {
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--ground);
+}
+.backup-path .i {
+  color: var(--accent);
+  margin-right: 4px;
+}
+.backup-path small,
+.backup-help p {
+  margin-top: 7px;
+}
+.backup-help,
+.backup-filename {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.backup-item {
+  text-align: left;
+  height: auto;
+  padding-block: 14px;
+}
+#backup-status:empty,
+#probe:empty {
+  display: none;
+}
+#backup-status:not(:empty) {
+  color: var(--warn);
+}
+#backups > .flex > .btn {
+  flex: 1 1 auto;
+}
