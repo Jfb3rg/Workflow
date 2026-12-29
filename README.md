@@ -64,7 +64,13 @@ Kör `./start.sh` och öppna http://127.0.0.1:8717 på samma dator. Compose anv�
 
 För en egen backupmapp med Compose, kör `BACKUP_PATH=/absolut/sökväg ./start.sh` med en befintlig skrivbar mapp. Ange samma variabel vid nästa start.
 
-Lägg till turer i **Turer & koder**. Under **Kalender** kan du registrera och bekräfta pass, ändra tider, ange raster och registrera frånvaro. Översikten visar bekräftad arbetstid.
+Lägg till turer i **Turer & koder**. Under **Kalender** kan du registrera och bekräfta pass, ändra tider, ange raster och registrera frånvaro.
+
+I **Översikt** kan du byta månad med pilarna. Tryck på en stapel för att öppna månaden i kalendern. Arbetstid och rast summeras för bekräftade pass. Antalet arbetspass och nattpass omfattar även planerade pass.
+
+Det preliminära avdraget visar 2.1 efter årsgränsen plus 2.2 för valt år. Tryck på beloppet för att granska underlaget i **Deklaration**. Om årets belopp behöver kontrolleras visas ett streck.
+
+**Pågående pass** följer nattpass över midnatt. När ett pass slutar dyker det upp under **Att bekräfta**. Klockan för aviseringar visar obekräftade pass per öppet år, även när du tittar på en annan månad.
 
 ## Skatteregler för ett nytt år
 
@@ -112,7 +118,9 @@ Under **Inställningar → Mina arbetsresor** är **Inget traktamente** förvalt
 
 GitHub Actions testar och bygger efter ändringar på main. Avbilden publiceras med både commit-id och `latest`. Docker bygger gränssnittet från källkoden och installerar beroenden från låsfilerna.
 
-Kör `python3 -m unittest discover -s tests` för schematolkning och installation. Kör `node --test tests/travel.test.js` för resorna. För webbläsarprov används Playwright med Chromium och en separat tom testcontainer som publicerar port 8717 på 127.0.0.1:18717. Kör `python3 tests/smoke.py` mot den tillfälliga containern. Kör även `python3 tests/travel_browser.py` i en egen tom testcontainer med pdftotext installerat på testvärden. Kör `python3 tests/years_browser.py` med pypdf för att kontrollera egna år, PDF-länkar och låsta belopp i ytterligare en tom testcontainer. Kör `python3 tests/backup_browser.py` i en egen tom testcontainer med en skrivbar testmapp på `/backup`. Testerna skapar ett tillfälligt lösenord och fiktiva pass.
+Kör `python3 -m unittest discover -s tests` för schematolkning och installation. Kör `node --test tests/travel.test.js` för resorna. Kör `python3 assemble.py` efter `npm ci` och sedan `python3 tests/overview_browser.py` för att testa översikten i Playwright med Chromium. Det testet använder en simulerad server.
+
+För övriga webbläsarprov används Playwright med Chromium och en separat tom testcontainer som publicerar port 8717 på 127.0.0.1:18717. Kör `python3 tests/smoke.py` mot den tillfälliga containern. Kör även `python3 tests/travel_browser.py` i en egen tom testcontainer med pdftotext installerat på testvärden. Kör `python3 tests/years_browser.py` med pypdf för att kontrollera egna år, PDF-länkar och låsta belopp i ytterligare en tom testcontainer. Kör `python3 tests/backup_browser.py` i en egen tom testcontainer med en skrivbar testmapp på `/backup`. Testerna skapar ett tillfälligt lösenord och fiktiva pass.
 
 ## Licens
 

@@ -125,7 +125,7 @@ function ruleStatus(y) {
     : tag("Inbyggd", "green");
 }
 function rulesPanel() {
-  return `<section class="card pad stack"><div class="between wrap"><h2>Skatteregler</h2>
+  return `<section id="rules" class="card pad stack"><div class="between wrap"><h2>Skatteregler</h2>
     ${B("rule:new", "Lägg till inkomstår", "plus", "btn primary")}</div>
     <p class="sub">Du kan ändra beloppen för varje år. Ändringar i själva lagstiftningen eller beräkningsmetoden kan fortfarande kräva en programuppdatering.</p>
     <div>${ruleYears()
