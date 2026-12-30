@@ -6,6 +6,11 @@ const skipped = (reason) => decision("muted", reason);
 const positive = (v) => Number.isFinite(+v) && +v > 0;
 const moneyRound = (v) => Math.round(v * 100) / 100;
 
+const estimate = (reason, amount = 0) => ({
+  ...decision("estimate", reason),
+  estimate: moneyRound(amount),
+});
+
 function commuteCost(v, rates, multiple) {
   if (v.legs === "0") return skipped("Ingen arbetsresa");
   if (!["1", "2"].includes(v.legs)) return review("Ange antal enkelresor.");
@@ -13,38 +18,36 @@ function commuteCost(v, rates, multiple) {
     return review(
       "Flera pass samma dag. Kontrollera resor och sammanlagd tidsvinst.",
     );
-  if (!positive(v.km)) return review("Ange avståndet till arbetet.");
+  if (!positive(v.km)) return estimate("Ange km till jobbet i Mina resor.");
+  const amount = (v.legs * v.km * rates.perMil) / 10;
+  const formula = v.legs + " × " + v.km + " km × " + rates.perMil + " kr/mil";
+  if (+v.km < 2) return excluded("Kortare än 2 km.");
+  if (v.method === "car" && +v.km < 5)
+    return excluded("Kortare än 5 km med bil enligt huvudregeln.");
+  if (v.method === "estimate" || (v.method === "car" && !v.saved))
+    return estimate(formula + " · välj bilvillkor i Mina resor.", amount);
   if (v.method === "car") {
-    if (+v.km < 5)
-      return excluded("Kortare än 5 km med bil enligt huvudregeln.");
-    if (!v.saved) return review("Ange tidsvinsten för skiftet.");
     if (+v.saved < 120)
       return excluded(
         "Tidsvinsten är under två timmar. Kontrollera kollektivtrafikavdrag.",
       );
-  } else if (v.method === "missing") {
-    if (+v.km < 2) return excluded("Kortare än 2 km.");
   } else if (v.method === "transit") {
-    if (+v.km < 2) return excluded("Kortare än 2 km.");
     if (!positive(v.fare)) return review("Ange biljettkostnad för passet.");
     return decision(
       "green",
       "Kollektivtrafik · faktisk kostnad för passet",
       moneyRound(+v.fare),
     );
-  } else return review("Välj färdsätt och kontrollera villkoren.");
+  } else if (v.method !== "missing")
+    return review("Välj färdsätt och kontrollera villkoren.");
   const test =
     v.method === "missing"
       ? "Kollektivtrafik saknas minst 2 km"
       : v.saved + " min tidsvinst";
-  return decision(
-    "green",
-    test + " · " + v.legs + " × " + v.km + " km × " + rates.perMil + " kr/mil",
-    moneyRound((v.legs * v.km * rates.perMil) / 10),
-  );
+  return decision("green", test + " · " + formula, moneyRound(amount));
 }
 
-function serviceCost(v, rates, p) {
+function serviceCost(v, rates, p, truckNights) {
   if (v.service === "no") return skipped("Ingen tjänsteresa");
   if (v.service !== "yes")
     return review("Kontrollera om turen är en inrikes tjänsteresa.");
@@ -66,41 +69,51 @@ function serviceCost(v, rates, p) {
       cursor = end;
     }
   }
-  if (to < 1800) return excluded("Resan täcker inte hela natten 00.00–06.00.");
-  if (!positive(v.homeKm) || !positive(v.baseKm))
-    return review("Ange båda avstånden till resmålet.");
-  if (+v.homeKm <= 50 || +v.baseKm <= 50)
+  if (to < 1800) return skipped("Passet täcker inte hela natten 00–06.");
+  if ([v.homeKm, v.baseKm].some((km) => km != null && km !== "" && +km <= 50))
     return excluded("Det krävs mer än 50 km från både hem och tjänsteställe.");
-  if (!v.place?.trim() || !v.purpose?.trim())
-    return review("Ange destination och syfte.");
   if (v.allowance !== "none")
     return review("Kontrollera utbetalt traktamente separat.");
-  if (v.meals !== "none")
+  if (v.meals && v.meals !== "none")
     return review("Kontrollera fria måltider och eventuell minskning.");
-  if (v.extra !== "yes")
-    return review(
-      "Kontrollera ökade utgifter och övernattning utanför verksamhetsorten.",
+  if (v.extra === "no") return excluded("Villkoren för ökade utgifter saknas.");
+
+  const first = from < 720 ? rates.day : rates.half;
+  const last = to > 1440 + 1140 ? rates.day : rates.half;
+  const formula = "Avresa " + first + " kr + hemkomst " + last + " kr";
+  const specified =
+    positive(v.homeKm) &&
+    positive(v.baseKm) &&
+    v.extra === "yes" &&
+    v.meals === "none";
+  const regular =
+    truckNights &&
+    ["AR", "ÖT"].includes(p.code) &&
+    v.depart === p.start &&
+    v.back === p.end;
+  if (!specified && !regular) {
+    if (v.lodging && v.lodging !== "none")
+      return review("Kontrollera resan och egen logikostnad.");
+    return estimate(
+      formula + " · nattvillkor saknas i Mina resor.",
+      first + last,
     );
+  }
   let lodging = 0;
   if (v.lodging === "actual" && positive(v.cost)) lodging = moneyRound(+v.cost);
   else if (v.lodging === "flat") lodging = rates.night;
-  else if (v.lodging !== "none") return review("Kontrollera egen logikostnad.");
-  const first = from < 720 ? rates.day : rates.half;
-  const last = to > 1440 + 1140 ? rates.day : rates.half;
+  else if (v.lodging && v.lodging !== "none")
+    return review("Kontrollera egen logikostnad.");
   return decision(
     "green",
-    "Avresa " +
-      first +
-      " kr + hemkomst " +
-      last +
-      " kr + logi " +
-      lodging +
-      " kr",
+    formula +
+      (lodging ? " + logi " + lodging + " kr" : "") +
+      (specified ? "" : " · nattvillkor enligt Mina resor"),
     moneyRound(first + last + lodging),
   );
 }
 
-function travelResult(p, v, now, multiple = false) {
+function travelResult(p, v, now, multiple = false, truckNights = false) {
   const both = (r) => ({ commute: r, service: r });
   if (off(p) || dur(p) <= 0) return both(skipped("Ledighet eller frånvaro"));
   const rates = usableRates(p.d.slice(0, 4));
@@ -114,6 +127,6 @@ function travelResult(p, v, now, multiple = false) {
   if (!v) return both(review("Bekräfta vilka resor du gjorde."));
   return {
     commute: commuteCost(v, rates, multiple),
-    service: serviceCost(v, rates, p),
+    service: serviceCost(v, rates, p, truckNights),
   };
 }

@@ -93,6 +93,12 @@ function yearSources(y, rule, legacy = false) {
       url: taxSources.declaration,
     },
   ];
+  if (!legacy)
+    links.push({
+      group: "service",
+      label: "Nattarbete på tjänsteresa · 00–06",
+      url: "https://www4.skatteverket.se/rattsligvagledning/edition/2026.12/327486.html",
+    });
   if (taxSources.guides[y])
     links.push({
       group: "service",

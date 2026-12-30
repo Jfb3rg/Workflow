@@ -204,3 +204,103 @@ test("Förslag på inrikesresor följer passet utan att skriva över sparade tid
   init(2026, { tours: [{ id: 1, travel: { service: "" } }] });
   assert.equal(draft({ ...p, t: 1 }).service, "");
 });
+
+test("Redan godkänd januari räknas direkt, med separata villkor för 2.1 och 2.2", () => {
+  const passes = [
+    p,
+    { ...p, id: 2, d: "2026-01-05", end: "06:00" },
+    { ...p, id: 3, d: "2026-01-06", end: "05:59" },
+    { ...p, id: 4, d: "2026-01-07", start: "07:00", end: "16:00" },
+    ...["KO", "TB", "SJ"].map((code, i) => ({
+      ...p,
+      code,
+      id: i + 5,
+      d: "2026-01-" + (10 + i),
+      vakt: "123",
+    })),
+  ];
+  init(2026, { passes });
+  const first = report().months[0];
+  assert.equal(first.pending, 0);
+  assert.equal(first.missingKm, 4);
+  assert.equal(first.nights, 2);
+  assert.equal(first.estimatedTrips, 600);
+  assert.equal(first.trips, 0);
+  init(2026, { passes, commute: { km: "32" } });
+  assert.equal(report().estimatedGross, 640);
+  assert.equal(report().gross, 0);
+  init(2026, { passes, truckNights: { 2026: true } });
+  assert.equal(report().trips, 600);
+  init(2026, { passes, commute: { legs: "2", km: "32", method: "missing" } });
+  assert.equal(report().gross, 640);
+  assert.equal(report().trips, 0);
+  init(2026, {
+    passes,
+    truckNights: { 2026: true },
+    commute: { legs: "2", km: "32", method: "missing" },
+  });
+  const a = report();
+  assert.equal(a.pending, 0);
+  assert.equal(a.gross, 640);
+  assert.equal(a.net, 0);
+  assert.equal(a.trips, 600);
+  assert.equal(a.estimatedTrips, 0);
+  assert.ok(passes.every((pass) => !pass.travel));
+});
+
+test("Egna avvikelser, ändrade pass och korta avstånd går före nattprofilen", () => {
+  const options = {
+    truckNights: { 2026: true },
+    commute: { legs: "2", km: "32", method: "missing" },
+  };
+  init(2026, {
+    ...options,
+    passes: [
+      { ...p, travel: { legs: "0", service: "no" } },
+      { ...p, id: 2, d: "2026-01-05", previousTravel: v },
+      { ...p, id: 3, d: "2026-01-06", travel: { ...v, baseKm: "50" } },
+      { ...p, id: 4, d: "2026-01-07", travel: { ...v, extra: "no" } },
+      { ...p, id: 5, d: "2026-01-09", travel: { ...v, meals: "free" } },
+      { ...p, id: 6, d: "2026-01-10", done: false },
+      { ...p, id: 7, d: "2026-01-11", travel: { ...v, allowance: "taxFree" } },
+      {
+        ...p,
+        id: 8,
+        d: "2026-01-12",
+        blocks: [
+          { code: "AR", minutes: 720 },
+          { code: "TB", minutes: 120 },
+        ],
+        work: 720,
+      },
+    ],
+  });
+  const a = report();
+  assert.equal(a.trips, 0);
+  assert.equal(a.estimatedTrips, 0);
+  assert.equal(a.items[0].commute.total, 0);
+  assert.equal(a.items[1].commute.total, 0);
+  assert.equal(a.items[1].service.state, "gold");
+  assert.equal(a.items[2].commute.total, 160);
+});
+
+test("Turens tomma uppgifter ärver resvägen. Årsval och egna villkor respekteras", () => {
+  const params = {
+    passes: [{ ...p, t: 1 }],
+    tours: [{ id: 1, travel: { km: "", legs: "2", method: "" } }],
+    commute: { method: "missing", km: "32" },
+    truckNights: { 2027: true },
+  };
+  init(2026, params);
+  assert.equal(report().gross, 160);
+  assert.equal(report().trips, 0);
+  assert.equal(report().estimatedTrips, 300);
+  init(2026, {
+    ...params,
+    truckNights: { 2026: true },
+    passes: [{ ...p, code: "ANNAN" }],
+  });
+  assert.equal(report().trips, 0);
+  assert.equal(calc({ km: "4", saved: "" }).commute.state, "red");
+  assert.equal(calc({ homeKm: "0" }).service.state, "red");
+});

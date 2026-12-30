@@ -91,10 +91,7 @@ with sync_playwright() as pw, TemporaryDirectory() as out:
     page.check("[name=done]")
     save()
     click("go:3")
-    click("recurring")
-    assert page.locator("#edit input[type=checkbox]").count() == 1
-    page.check("#edit input[type=checkbox]")
-    save()
+    assert page.evaluate("!db.passes[1].travel && annualReport().pending===0")
     assert page.evaluate("annualReport().gross===320 && annualReport().trips===600")
     click("year")
     click("choose:2026")
@@ -104,6 +101,47 @@ with sync_playwright() as pw, TemporaryDirectory() as out:
     select("service", "no")
     save()
     assert page.evaluate("annualReport().gross===160 && annualReport().trips===300")
+    # Befintlig januari utan ifyllda resor visas direkt även efter omstart.
+    page.evaluate(
+        """() => {
+      db=seed();db.allowance="none";
+      db.passes=[1,2].map(id=>({id,d:"2026-01-0"+id,code:"AR",start:"18:00",end:"07:00",rest:30,done:true}));
+      selected="2026-01-01";year=2026;render();
+    }"""
+    )
+    click("usual")
+    fill("km", "32")
+    save()
+    assert page.evaluate(
+        "annualReport().estimatedTrips===600 && annualReport().trips===0"
+    )
+    with page.expect_download() as download:
+        click("pdf")
+    download.value.save_as(doc)
+    text = check_output(["pdftotext", "-layout", doc, "-"]).decode()
+    assert "Uppskattat" in text and "600,00" in text and "320,00" in text
+    click("usual")
+    select("method", "missing")
+    page.check("[name=truckNights]")
+    save()
+    page.reload()
+    page.wait_for_selector(".hero")
+    click("go:3")
+    click("year")
+    click("choose:2026")
+    assert page.evaluate(
+        "annualReport().gross===320 && annualReport().trips===600 && annualReport().pending===0"
+    )
+    with page.expect_download() as download:
+        click("pdf")
+    download.value.save_as(doc)
+    text = check_output(["pdftotext", "-layout", doc, "-"]).decode()
+    assert (
+        "Uppskattat" not in text
+        and "600,00" in text
+        and "320,00" in text
+        and "18:00" in text
+    )
     assert not errors, errors
     browser.close()
     print("Resor och PDF OK")

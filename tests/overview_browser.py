@@ -163,7 +163,8 @@ with sync_playwright() as pw:
     page.wait_for_selector("#inkorg .lastEdit")
     assert page.evaluate("db.passes.filter(p=>p.done).map(p=>p.id)") == [1]
     assert page.evaluate("!find(1).travel")
-    click("monthTrips")
+    assert not page.locator('[data-a="monthTrips"]').count()
+    click("agenda:2026-12-01")
     click("trip:1")
     assert page.input_value("#edit [name=service]") == "yes"
     assert page.input_value("#edit [name=depart]") == "08:00"
@@ -180,13 +181,9 @@ with sync_playwright() as pw:
       render();
     }"""
     )
-    assert page.evaluate("recurringTrips().map(x=>x.p.id)") == [6, 1]
-    click("monthRecurring")
-    assert page.locator("#edit input[type=checkbox]").count() == 1
-    click("all")
-    page.click('button[form="edit"]')
-    page.wait_for_function("!!find(1).travel")
+    assert "600 kr" in page.inner_text(".monthAmounts")
     assert page.evaluate("!find(6).travel && !find(2).travel")
+    assert page.evaluate("annualReport().gross===750 && annualReport().pending===0")
     page.evaluate("db.dark=true;render()")
     assert page.evaluate(
         """() => {
@@ -194,6 +191,36 @@ with sync_playwright() as pw:
       return getComputedStyle(cell).backgroundColor===getComputedStyle(document.querySelector('.book')).backgroundColor
     }"""
     )
+    # Uppgradering med en redan godkänd januari utan sparade resor.
+    page.evaluate(
+        """() => {
+      db=seed();db.allowance="none";
+      db.passes=[1,2,3].map(id=>({id,d:"2026-01-0"+id,code:"AR",start:"20:00",end:"06:30",rest:30,done:id<3}));
+      year=2026;selected="2026-01-01";render()
+    }"""
+    )
+    assert "600 kr" in page.inner_text(".monthAmounts")
+    assert "Ange km" in page.inner_text(".monthAmounts")
+    assert not page.locator("#inkorg .needs button").count()
+    click("usual")
+    page.fill("#edit [name=km]", "32")
+    page.select_option("#edit [name=method]", "missing")
+    page.check("[name=truckNights]")
+    page.click('button[form="edit"]')
+    page.wait_for_function("db.truckNights && !busy")
+    click("approveReady")
+    page.wait_for_function("find(3).done && !busy")
+    assert "480 kr" in page.inner_text(".monthAmounts")
+    assert "900 kr" in page.inner_text(".monthAmounts")
+    assert page.evaluate("annualReport().pending===0 && annualReport().net===0")
+    assert not page.locator(".needs button, .grid .flag").count()
+    for width in (320, 390, 1081):
+        page.set_viewport_size({"width": width, "height": 844})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    click("go:3")
+    page.click(".tax-month summary")
+    assert "Granska" not in page.inner_text(".tax-month")
+    assert "900 kr" in page.inner_text(".tax-month summary")
     assert not errors, errors
     browser.close()
     print("Månadsväxling, nattpass, aviseringar, mobil och dator OK")

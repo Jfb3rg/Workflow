@@ -55,9 +55,11 @@ def create_report(a):
     page()
     if a["net"] is None:
         line(
-            "Beloppen är ett utkast. Underlaget kräver manuell kontroll."
-            if a.get("rule")
-            else "Årets regler är inte inlagda. Underlaget kräver manuell kontroll.",
+            (
+                "Beloppen är ett utkast. Underlaget kräver manuell kontroll."
+                if a.get("rule")
+                else "Årets regler är inte inlagda. Underlaget kräver manuell kontroll."
+            ),
             12,
             accent,
             True,
@@ -75,6 +77,15 @@ def create_report(a):
         y -= 8
         line("2.2   Tjänsteresor     " + money(a["trips"]), 14, accent, True)
         line("Ökade levnadskostnader och egen logi vid inrikesresor.")
+        for key, label in [("estimatedGross", "2.1"), ("estimatedTrips", "2.2")]:
+            if a.get(key):
+                line(
+                    f"{label} uppskattat utöver underlaget {money(a[key])}. Villkor saknas.",
+                    10,
+                    muted,
+                )
+        if a.get("missingKm"):
+            line(f"Avstånd till jobbet saknas för {a['missingKm']} pass.", 10, muted)
     rule = a.get("rule")
     if rule and a["net"] is not None:
         line(
@@ -102,6 +113,12 @@ def create_report(a):
         for x, val in zip([40, 235, 355, 470, 554], cols):
             write(x, val, 10, accent if m is None else ink, m is None, x > 40)
         y -= 20
+        if m and (m.get("estimatedGross") or m.get("estimatedTrips")):
+            line(
+                f"Uppskattat utöver underlaget    2.1  {money(m['estimatedGross'])}    2.2  {money(m['estimatedTrips'])}",
+                9,
+                muted,
+            )
     y -= 16
     line("Skatteverket och årskällor", 13, ink, True)
     for source in a["sources"]:
@@ -133,27 +150,33 @@ def create_report(a):
         "red": "Ej avdrag",
         "green": "Beräknat",
         "future": "Kommande",
+        "estimate": "Uppskattat utanför underlaget",
     }
     for row in rows:
         if y < 190:
             page()
         line(f"{row['d']}   {row['times']}   {row['title']}", 11, ink, True)
         v = row.get("travel") or {}
-        if v.get("service") == "yes":
-            line(
-                f"{v.get('place', '')} · {v.get('purpose', '')} · {v.get('depart', '')}–{v.get('back', '')}"
+        if v.get("service") == "yes" and row["service"]["state"] in (
+            "green",
+            "estimate",
+        ):
+            details = [
+                v.get("place"),
+                v.get("purpose"),
+                f"{v.get('depart', '')}–{v.get('back', '')}"
                 + (" (+1)" if v.get("nextDay") == "1" else ""),
-                10,
-                muted,
-            )
-            line(
-                f"Från bostad {v.get('homeKm', '')} km, från tjänsteställe {v.get('baseKm', '')} km.",
-                10,
-                muted,
-            )
+            ]
+            line(" · ".join(filter(None, details)), 10, muted)
+            if v.get("homeKm") and v.get("baseKm"):
+                line(
+                    f"Från bostad {v['homeKm']} km, från tjänsteställe {v['baseKm']} km.",
+                    10,
+                    muted,
+                )
         for label, item in [("2.1", row["commute"]), ("2.2", row["service"])]:
             line(
-                f"{label}   {statuses[item['state']]} · {money(item['total'])} · {item['reason']}",
+                f"{label}   {statuses[item['state']]} · {money(item.get('estimate',item['total']))} · {item['reason']}",
                 10,
             )
         y -= 12

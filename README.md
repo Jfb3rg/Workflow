@@ -72,7 +72,7 @@ Under **Schema** kan du bläddra mellan månader, växla till vecka och trycka p
 
 **Inkorg** gäller den valda månaden. På mobilen når du den via menyn längst ned. Orange markeringar visar vilka dagar du behöver granska. Pass med exempelvis ändrade tider jämfört med en sparad tur, övertid, delvis frånvaro eller flera pass på samma dag granskar du var för sig. Klockan visar obekräftade pass även från andra öppna år.
 
-Kontrollera passen under **Visa lista**. Om de stämmer kan du bekräfta alla i den gruppen med ett tryck. Du kan ångra senaste ändringen i inkorgen så länge fliken är öppen. Resor bekräftas separat. Välj **Granska sparade turer** för att gå igenom färdiga reseförslag tillsammans. I inkorgen visas förslag för vald månad och under **Årsunderlag** för hela året.
+Kontrollera passen under **Visa lista**. Om de stämmer kan du bekräfta alla i den gruppen med ett tryck. Du kan ångra senaste ändringen i inkorgen så länge fliken är öppen. När du bekräftar passen räknas resorna ut direkt. I inkorgen visas månadens belopp för 2.1 och 2.2.
 
 ## Skatteregler för ett nytt år
 
@@ -85,24 +85,19 @@ Markera att du kontrollerat beloppen och villkoren och välj **Spara år**. Om r
 
 ## Resor och deklaration
 
-Under **Inställningar → Mina arbetsresor** anger du vanliga enkelresor, färdsätt, avstånd och eventuell tidsvinst eller biljettkostnad. Spara profilen. Nya turer och egna pass får uppgifterna som förslag. Du kan anpassa dem på turen och sedan för ett enskilt pass. Ett ändrat förval påverkar inte bekräftade resor.
+Öppna **Mina resor** i Inkorg eller Årsunderlag. Du kan också ändra samma uppgifter i profilen. WorkFlow räknar automatiskt om godkända pass i öppna år. Du behöver inte importera schemat eller godkänna månaden igen.
 
-1. Öppna **Turer → Ny tur → Resor och avstånd**. Ange de vanliga resorna för vaktnumret. Du kan fylla i dem även för en befintlig tur.
-2. Bekräfta arbetspasset när du har kontrollerat tiderna. Öppna **Årsunderlag** och välj år och månad. Välj ett pass för att granska de faktiska resorna. Återkommande resor med färdiga uppgifter kan markeras tillsammans under **Granska sparade turer**.
-3. Kontrollera 2.1 och 2.2 var för sig. Spara med **Bekräfta resor**. Om du ändrar passets tider, kod, datum eller tur behöver du bekräfta resorna på nytt. Ändringar i turregistret lämnar redan bekräftade resor orörda.
-4. Välj **Hämta PDF** för ett lokalt underlag med månadsbelopp, beräkningar per arbetspass och klickbara källor. Du kan låsa avslutade år och låsa upp dem igen.
+**2.1 Till och från jobbet** gäller resan mellan hemmet och arbetsplatsen. Ange kortaste vägen i kilometer enkel väg. En tur och retur räknas en gång per pass även över midnatt. Resvägen används för alla öppna år. För egen bil kan du välja att bara se en uppskattad kostnad. Välj rätt villkor för tidsvinst eller saknad kollektivtrafik för att ta med beloppet i underlaget. Kontrollera tidsvinsten per skift. För kollektivtrafik anger du kostnaden per pass utan att dubbelräkna biljetter. Månadssumman visas före årsgränsen. Årsgränsen dras en gång i årsberäkningen.
 
-**2.1 Arbetsresor** gäller egen bil eller kollektivtrafik. Ange bara faktiska enkelresor. En tur och retur över midnatt är två enkelresor. Om du har periodkort måste du själv fördela kostnaden utan dubbelräkning. Kontrollera tidsvinsten per skift. Summan före årsgränsen och det möjliga avdraget efter årsgränsen visas separat.
+**2.2 Nattjobb med lastbil** utgår från passets start och slut med inrikes resa och inget traktamente som förval. En resa som omfattar hela natten 00–06 får en uppskattning enligt avrese- och hemkomsttid. För att ta med vanliga nattkörningar i årsunderlaget bekräftar du för valt år att villkoren i **Mina resor** gäller. Ingen logikostnad läggs till automatiskt. Kalenderns markering för nattarbete omfattar även kortare nattpass.
 
-**2.2 Tjänsteresor** gäller här ökade levnadskostnader vid en inrikes tjänsteresa med en övernattning inom passet. Ange turens verkliga avresa och återkomst, båda avstånden samt om du har haft ökade utgifter. Logi kräver en egen kostnad. Kontrollera att villkoren passar din anställning och din resa.
+**Undantag** kan du ange på en sparad tur eller under **Ändra resor för passet**. Ett eget val på passet går först, därefter turen och sedan profilen. Vid ändring av ett pass med egna reseuppgifter behöver du kontrollera dem på nytt. Frånvaro som TB, KO och SJ ger inga resebelopp. Pass över årsskiftet, flera pass samma dag, fria måltider och traktamente kan kräva särskild bedömning.
 
-Grönt visar att de inlagda kontrollerna är uppfyllda. Gult kräver manuell granskning, rött visar ett villkor som inte är uppfyllt och grått betyder frånvaro eller ingen resa. Bara gröna belopp summeras. År utan kontrollerade belopp, årsskiften, traktamente, fria måltider och vissa kombinationer av flera pass kräver manuell bedömning. Kontrollera även specialfall som långa vistelser på samma ort separat. PDF-filen är ett preliminärt underlag, ingen deklaration skickas.
+**Årsunderlag** visar hur beloppen räknats ut. Uppskattningar visas separat och ingår inte i avdraget. Välj **Hämta PDF** för ett preliminärt underlag med månadsbelopp, beräkningar per arbetspass och klickbara källor. Du kan låsa avslutade år. Låsta belopp sparas tills du låser upp året igen.
 
-## Skatteverkets källor
+### Källor
 
 I **Årsunderlag** finns direktlänkar för 2.1 (arbetsresor och skiftarbete) och 2.2 (tjänsteresor och traktamente). Välj inkomstår för att se eventuell årsspecifik broschyr. För 2026 öppnas SKV 354 på sidan 11 i PDF-läsare som stöder sidlänkar. Skatteverkets webbsidor uppdateras löpande, så kontrollera vilket år beloppen gäller. Länkarna öppnas i en ny flik och innehåller inga schemauppgifter.
-
-Under **Inställningar → Profil och resor → Mina tjänsteresor** är inrikes, passets tider och inget traktamente förvalda för nya reseförslag. När båda restiderna saknas fylls passets start, slut och eventuell återkomst nästa dag i. Egna val och tider på sparade turer har företräde. Förvalen påverkar inte redan bekräftade resor. Kontrollera de verkliga tiderna innan du bekräftar.
 
 ## Importera schema
 

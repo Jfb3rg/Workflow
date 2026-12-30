@@ -33,12 +33,7 @@ function monthQueue() {
       if (reason) checks.push({ p, reason });
       else ready.push(p);
     } else if (p.done && !locked(p.d) && shiftEnd(p) <= now) {
-      const { commute, service } = travelResult(
-        p,
-        p.travel,
-        now,
-        severalPasses(p),
-      );
+      const { commute, service } = passTravel(p, now);
       if (commute.state === "gold" || service.state === "gold") trips.push(p);
     }
   }
@@ -181,17 +176,25 @@ function agenda(queue) {
  <div class="period">${B("agendaMode:0", "Månad", "", "", 'aria-pressed="' + !scheduleWeek + '"')}${B("agendaMode:1", "Vecka", "", "", 'aria-pressed="' + scheduleWeek + '"')}</div></div>
  ${scheduleWeek ? '<div class="weeks">' + weeks.map((d) => B("pickWeek:" + (d < start ? start : d), "v. " + weekNo(d), "", "", 'aria-pressed="' + (d === weekStart(selected)) + '"')).join("") + "</div>" : ""}
  <div class="grid">${ds.map((d) => '<span class="weekday">' + cap(d.slice(0, 3)) + "</span>").join("")}${cells}</div>
- <div class="legend"><span>Dag</span><span>Natt</span><span>Frånvaro</span>${B("inbox", "Granska (" + flagged.size + ")", "", "")}</div>
+ <div class="legend"><span>Dag</span><span>Natt</span><span>Frånvaro</span>${B("inbox", flagged.size ? "Granska (" + flagged.size + ")" : "Inkorg", "", "")}</div>
  ${scheduleWeek ? '<div class="weekRows">' + rows(rowsInWeek) + "</div>" : ""}
  <div class="calLinks">${B("today", "I dag", "", "link")}${B("go:1", "Filter och lista", "list-filter", "link")}${B("new", "Nytt pass", "plus", "link")}</div>
  </section>`;
 }
-function inboxPanel({ list, checks, ready, done, trips }) {
+function monthAmounts(a) {
+  const m = a.months[mon(selected)];
+  if (!m?.work) return "";
+  if (a.net == null)
+    return B("go:3", "Kontrollera årets belopp", "route", "lastEdit");
+  return `<div class="monthAmounts">
+    <div><small>2.1 · Till jobbet</small><b>${shownAmount(m, false)}</b><small>${m.missingKm ? "Km saknas för " + m.missingKm + " pass" : "Före årsgränsen"}</small></div>
+    <div><small>2.2 · Nattjobb</small><b>${shownAmount(m, true)}</b><small>${m.nights == null ? "Tjänsteresor" : m.nights + " pass 00–06"}</small></div>
+    </div>${locked(selected) ? "" : B("usual", m.missingKm ? "Ange resväg i Mina resor" : "Mina resor", "route", "lastEdit")}`;
+}
+function inboxPanel({ list, checks, ready, done, trips }, report) {
   const count = checks.length + trips.length;
   const title = cap(ms[mon(selected)]) + " " + year;
-  const suggestions = trips.length
-    ? recurringTrips().filter((x) => ym(x.p.d) === ym(selected)).length
-    : 0;
+  const estimates = estimateNote(report.months[mon(selected)] ?? {});
   const needs = checks
     .map(({ p, reason }) =>
       B(
@@ -219,17 +222,18 @@ function inboxPanel({ list, checks, ready, done, trips }) {
  </section>`
     : "";
   return `<section id="inkorg" tabindex="-1" aria-label="Inkorg för ${title}">
- <div class="mailTitle">${I("inbox")}<h2>Inkorg</h2><span>${count ? count + " att granska" : ready.length ? "Redo att bekräfta" : locked(selected) ? "Låst år" : "Klart"}</span></div>
- ${count ? '<div class="needs">' + needs + review + "</div>" : !ready.length ? '<p class="caughtUp">' + I("circle-check") + " Inget att granska i " + ms[mon(selected)] + ".</p>" : ""}
- ${suggestions ? B("monthRecurring", "Granska sparade turer (" + suggestions + ")", "list-checks", "lastEdit") : ""}
+ <div class="mailTitle">${I("inbox")}<h2>Inkorg</h2><span>${count ? count + " att granska" : ready.length ? "Redo att bekräfta" : locked(selected) ? "Låst år" : estimates ? "Pass bekräftade" : "Klart"}</span></div>
+ ${count ? '<div class="needs">' + needs + review + "</div>" : !ready.length && !estimates ? '<p class="caughtUp">' + I("circle-check") + " Inget att granska i " + ms[mon(selected)] + ".</p>" : ""}
  ${readyGroup}
  ${undo ? B("undo", "Ångra senaste ändring", "undo-2", "lastEdit") : ""}
  <div class="sum"><div class="sumhead"><h3>${title}</h3>${B("metric:1", "Alla pass", "", "")}</div>
  ${B("metric:0", `<b>${done.length} av ${list.length}</b> pass bekräftade<span class="meter" aria-hidden="true"><i style="width:${(100 * done.length) / (list.length || 1)}%"></i></span>`, "", "counter")}
- <div class="totals">${B("metric:0", "Bekräftad tid<b>" + hrs(sum(done, dur)) + "</b>", "", "")}${B("metric:2", "Nattpass<b>" + list.filter(night).length + "</b>", "", "")}${B("metric:3", "Rast<b>" + hrs(sum(done, (p) => p.rest)) + "</b>", "", "")}</div></div>
+ <div class="totals">${B("metric:0", "Bekräftad tid<b>" + hrs(sum(done, dur)) + "</b>", "", "")}${B("metric:2", "Nattpass<b>" + list.filter(night).length + "</b>", "", "")}${B("metric:3", "Rast<b>" + hrs(sum(done, (p) => p.rest)) + "</b>", "", "")}</div>
+ ${monthAmounts(report)}</div>
  </section>`;
 }
 function home(queue) {
+  const report = annualReport();
   const warning = backupWarning
     ? '<div class="info gold between wrap" role="alert">' +
       esc(backupWarning) +
@@ -238,8 +242,8 @@ function home(queue) {
     : "";
   return (
     warning +
-    `<div class="schedule frame"><div id="schema">${nextShift()}${agenda(queue)}</div>${inboxPanel(queue)}</div>
- <div class="frame annual">${yearOverview(annualReport())}</div>`
+    `<div class="schedule frame"><div id="schema">${nextShift()}${agenda(queue)}</div>${inboxPanel(queue, report)}</div>
+ <div class="frame annual">${yearOverview(report)}</div>`
   );
 }
 
@@ -296,7 +300,7 @@ function dashboardAction(action, s, n) {
       const { ready } = monthQueue();
       show(
         "Pass att bekräfta",
-        '<p class="sub">Bekräfta endast pass som stämmer med schemat. Resorna granskas separat.</p><div>' +
+        '<p class="sub">Bekräfta endast pass som stämmer med schemat. Vanliga resor räknas automatiskt.</p><div>' +
           rows(ready, true) +
           "</div>",
         B(
@@ -325,9 +329,6 @@ function dashboardAction(action, s, n) {
       );
       break;
     }
-    case "monthRecurring":
-      showRecurring(ym(selected));
-      break;
     default:
       return false;
   }

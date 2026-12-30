@@ -111,7 +111,7 @@ with sync_playwright() as pw:
     click("edit:1")
     page.fill("#edit [name=rest]", "25")
     save()
-    assert page.evaluate("annualReport().gross===0 && recurringTrips().length===0")
+    assert page.evaluate("annualReport().gross===0 && annualReport().pending===1")
     page.click(".tax-month summary")
     click("trip:1")
     assert page.input_value("#edit [name=km]") == "30"

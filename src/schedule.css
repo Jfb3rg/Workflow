@@ -1332,3 +1332,20 @@ body {
     font-size: 16px;
   }
 }
+
+.monthAmounts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #ffffff25;
+}
+.monthAmounts b {
+  display: block;
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--pop);
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}

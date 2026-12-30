@@ -97,9 +97,10 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as out:
     sources = p.locator(".tax-sources")
     assert "Inget traktamente" in sources.inner_text()
     links = sources.locator("a")
-    assert links.count() == 5
+    assert links.count() == 6
+    assert sources.locator('a[href$="/327486.html"]').count() == 1
     for link in links.all():
-        assert link.get_attribute("href").startswith("https://www.skatteverket.se/")
+        assert link.get_attribute("href").startswith(("https://www.skatteverket.se/", "https://www4.skatteverket.se/"))
         assert link.get_attribute("target") == "_blank"
         assert "noreferrer" in link.get_attribute("rel").split()
     assert sources.locator('a[href$=".pdf#page=11"]').count() == 1
@@ -108,6 +109,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as out:
     assert sources.locator('a[href*=".pdf"]').count() == 0
     sources.get_by_role("button", name="Ändra förval för traktamente").click()
     assert p.input_value("[name=allowance]") == "none"
+    p.click("#profile details summary")
     p.select_option("[name=allowance]", "varies")
     p.get_by_role("button", name="Spara profil").click()
     p.wait_for_function('document.querySelector("#toast").textContent === "Profilen har sparats."')
