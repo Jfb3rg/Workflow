@@ -6,8 +6,7 @@ let compactBanner = false,
 function checkPass(p) {
   const t = tour(p) || tourByNumber(jobId(p), p.vakt);
   if (p.previousTravel || p.corrected) return "Ändrat pass";
-  if (sourceActive(p) && p.blocks.some((b) => absenceCodes.includes(b.code)))
-    return "Pass med frånvaro";
+  if (hasAbsence(p)) return "Pass med frånvaro";
   if (severalPasses(p)) return "Flera pass samma dag";
   if (shiftEnd(p).slice(0, 4) !== p.d.slice(0, 4))
     return "Pass över årsskiftet";
@@ -15,7 +14,7 @@ function checkPass(p) {
     if (!runsOn(t, p.d)) return "Annan veckodag";
     if (t.start !== p.start) return "Ändrad starttid";
     if (t.end !== p.end) return "Ändrad sluttid";
-    if (t.rest !== breakMinutes(p)) return "Ändrad rast";
+    if (!t.timesOnly && t.rest !== breakMinutes(p)) return "Ändrad rast";
   }
   if (overtime(p) > 0) return "Övertid";
   return "";
@@ -64,7 +63,7 @@ function topBar(queue) {
   return `<div class="frame">${logo}<nav aria-label="Huvudmeny">
  ${navItem("go:0", "calendar-days", "Schema", view < 2)}
  ${navItem("inbox", "inbox", "Inkorg", false, count)}
- ${navItem("go:2", "route", "Turer", view === 2)}
+ ${navItem("go:2", "route", "Turer", view === 2, tourSuggestions().length)}
  ${navItem("go:3", "file-text", "Årsunderlag", view === 3)}</nav>
  <div class="tools">${view < 2 ? B("import", "Importera", "upload", "load") : ""}
  ${icon("go:1", "list-filter", "Detaljerad kalender och filter", "plain")}

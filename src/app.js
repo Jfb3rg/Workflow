@@ -66,7 +66,7 @@ function tourDays(t) {
   return Array.isArray(t.days) ? t.days : [t.days];
 }
 function runsOn(t, date) {
-  return tourDays(t).includes(weekdays[dow(date)]);
+  return t.timesOnly || tourDays(t).includes(weekdays[dow(date)]);
 }
 function tourByNumber(job, num) {
   return num ? jobTours(job).find((t) => t.num === num) : undefined;
@@ -76,7 +76,7 @@ function tourForDate(job, num, date) {
   return t && runsOn(t, date) ? t : undefined;
 }
 function updateTourDays(old, next) {
-  if (old.num !== next.num) return;
+  if (!old.num || old.num !== next.num) return;
   for (const p of db.passes) {
     if (
       p.vakt !== old.num ||
@@ -103,6 +103,7 @@ function updateTourDays(old, next) {
   }
 }
 function tourDaysLabel(t) {
+  if (t.timesOnly) return "Bara start och slut";
   const days = tourDays(t);
   return days.length === 7
     ? everyDay
@@ -527,20 +528,25 @@ function calendar() {
 }
 const register = () => (tab ? db.codes : db.tours);
 function registry() {
-  return `<div class="stack"><div class="between wrap">${seg("tab", ["Turer", "Schemakoder"], tab)}${B("editreg:new", tab ? "Ny kod" : "Ny tur", "plus", "btn primary")}</div><section class="card pad stack"><div class="search flex">${I("search")}<input type="search" aria-label="Sök i registret" placeholder="${tab ? "Sök kod eller namn" : "Sök destination eller vaktnummer"}"></div><div id="results">${registryRows("")}</div></section></div>`;
+  return `<div class="stack"><div class="between wrap">${seg("tab", ["Turer", "Schemakoder"], tab)}${B("editreg:new", tab ? "Ny kod" : "Ny tur", "plus", "btn primary")}</div><section class="card pad stack"><div class="search flex">${I("search")}<input type="search" aria-label="Sök i registret" placeholder="${tab ? "Sök kod eller namn" : "Sök tur, nummer eller tid"}"></div><div id="results">${registryRows("")}</div></section></div>`;
 }
 function registryRows(q) {
+  const review = tab ? "" : reviewRows(q);
+  const saved = register()
+    .filter((t) => tab || visibleJob(t))
+    .filter((t) =>
+      (t.num + " " + t.name + (tab ? "" : " " + times(t)))
+        .toLowerCase()
+        .includes(q.toLowerCase()),
+    )
+    .map(
+      (t) =>
+        `<div class="row"><button class="grow flex" data-a="editreg:${t.id}"><span class="tile">${I(tab ? "bookmark" : "route")}</span><span class="grow"><b>${esc(t.name + (!tab && !jobFilter ? jobSuffix(t) : ""))}</b><small>${esc(t.num || "Utan vaktnummer")}${tab ? "" : " · " + esc(tourDaysLabel(t))}</small></span></button>${tab ? "" : '<span class="stamp desktop">' + times(t) + "</span>"}${icon("dup:" + t.id, "copy", "Duplicera", "small plain desktop")}${icon("editreg:" + t.id, "pencil", "Ändra", "small")}</div>`,
+    )
+    .join("");
   return (
-    register()
-      .filter((t) => tab || visibleJob(t))
-      .filter((t) =>
-        (t.num + " " + t.name).toLowerCase().includes(q.toLowerCase()),
-      )
-      .map(
-        (t) =>
-          `<div class="row"><button class="grow flex" data-a="editreg:${t.id}"><span class="tile">${I(tab ? "bookmark" : "route")}</span><span class="grow"><b>${esc(t.name + (!tab && !jobFilter ? jobSuffix(t) : ""))}</b><small>${esc(t.num)}${tab ? "" : " · " + esc(tourDaysLabel(t))}</small></span></button>${tab ? "" : '<span class="stamp desktop">' + times(t) + "</span>"}${icon("dup:" + t.id, "copy", "Duplicera", "small plain desktop")}${icon("editreg:" + t.id, "pencil", "Ändra", "small")}</div>`,
-      )
-      .join("") || '<p class="empty">Inga träffar.</p>'
+    review + (review && saved ? "<h3>Sparade turer</h3>" : "") + saved ||
+    '<p class="empty">Inga träffar.</p>'
   );
 }
 const allowanceOptions = [
@@ -702,7 +708,12 @@ function editPass(p, copy = false, initialDate, id = jobId(p)) {
       "Tur och vaktnummer",
       [
         [-1, v.vakt && v.t === -1 ? "Vakt " + v.vakt : "Eget pass"],
-        ...jobTours(id).map((t) => [t.id, t.name + " · " + t.num]),
+        ...jobTours(id).map((t) => [
+          t.id,
+          t.name === times(t) || t.name === "Vakt " + t.num
+            ? t.name
+            : t.name + " · " + (t.num || times(t)),
+        ]),
       ],
       v.t,
     ) +
@@ -802,15 +813,16 @@ function selectedWeekdays(form) {
   if (picked.length === 1) return picked[0];
   return picked.length ? picked : null;
 }
-function editReg(id, copy, targetJob) {
-  const t = register().find((x) => x.id == id) || {
-      name: "",
-      num: "",
-      days: everyDay,
-      start: "08:00",
-      end: "16:30",
-      rest: 30,
-    },
+function editReg(id, copy, targetJob, proposal) {
+  const t = proposal ||
+      register().find((x) => x.id == id) || {
+        name: "",
+        num: "",
+        days: everyDay,
+        start: "08:00",
+        end: "16:30",
+        rest: 30,
+      },
     fresh = id === "new" || copy;
   const owner = targetJob ?? jobId(t);
   const used =
@@ -820,33 +832,54 @@ function editReg(id, copy, targetJob) {
         db.passes.some((p) => p.code === t.num)
       : db.passes.some((p) => p.t === t.id));
   show(
-    (fresh ? "Ny " : "Ändra ") +
-      (tab
-        ? "schemakod"
-        : "tur" + (multiJob() ? " · " + esc(jobName(owner)) : "")),
+    proposal
+      ? "Granska " +
+          (t.num ? "vakt " + esc(t.num) : "tur utan nummer") +
+          (multiJob() ? " · " + esc(jobName(owner)) : "")
+      : (fresh ? "Ny " : "Ändra ") +
+          (tab
+            ? "schemakod"
+            : "tur" + (multiJob() ? " · " + esc(jobName(owner)) : "")),
     form(
       "reg",
       field(
         "name",
-        tab ? "Benämning" : "Destination",
+        tab ? "Benämning" : "Destination (valfritt)",
         t.name,
         "text",
-        'required maxlength="36"',
+        tab
+          ? 'required maxlength="36"'
+          : 'maxlength="36" placeholder="' +
+              esc(t.num ? "Vakt " + t.num : "Passets tider") +
+              '"',
       ) +
-        field(
-          "num",
-          tab ? "Kod" : "Vaktnummer",
-          copy ? "" : t.num,
-          "text",
-          'required maxlength="10" ' + (used ? "readonly" : ""),
-        ) +
+        (proposal
+          ? '<input type="hidden" name="num" value="' + esc(t.num) + '">'
+          : field(
+              "num",
+              tab ? "Kod" : "Vaktnummer",
+              copy ? "" : t.num,
+              "text",
+              'maxlength="10" ' +
+                (tab ? "required " : "") +
+                (used ? "readonly" : "") +
+                (!tab ? ' placeholder="Utan nummer matchas tiderna"' : ""),
+            )) +
         (tab
           ? ""
-          : weekdayPicker(t) +
+          : (proposal ? variantPicker(t.variants) : "") +
             clockFields(t) +
-            '<details class="tour-travel"><summary>Resor och avstånd · 2.1 och 2.2</summary>' +
-            travelFields(tourDefaults(t, owner), false) +
-            "</details>") +
+            box(
+              "timesOnly",
+              "Kontrollera bara start och slut",
+              t.timesOnly || (proposal && !t.num),
+            ) +
+            weekdayPicker(t) +
+            (proposal
+              ? ""
+              : '<details class="tour-travel"><summary>Resor och avstånd · 2.1 och 2.2</summary>' +
+                travelFields(tourDefaults(t, owner), false) +
+                "</details>")) +
         (used
           ? "<small>Posten används i schemat eller ingår i grundregistret. Numret eller koden är låst.</small>"
           : ""),
@@ -855,12 +888,27 @@ function editReg(id, copy, targetJob) {
     (!fresh && !used
       ? B("delreg:" + id, "Ta bort", "trash-2", "btn danger")
       : "") +
+      (proposal
+        ? B(
+            "hideSuggestion:" + proposal.id,
+            "Dölj",
+            "",
+            "btn",
+            'title="Dölj förslaget för de här passen"',
+          )
+        : "") +
       B("close", "Avbryt") +
-      submit("Spara"),
+      submit(proposal ? "Spara tur" : "Spara"),
   );
   if (!tab) {
-    $("#edit").dataset.job = owner;
-    filterTravelFields($("#edit"));
+    const f = $("#edit");
+    f.dataset.job = owner;
+    if (proposal) f.dataset.review = proposal.id;
+    if (!t.num && (proposal || used)) {
+      f.elements.start.readOnly = f.elements.end.readOnly = true;
+    }
+    syncTourFields(f);
+    if (!proposal) filterTravelFields(f);
     if (copy && t.travel) $("#edit").dataset.travelChanged = "yes";
   }
 }
@@ -1051,7 +1099,7 @@ function preview(id) {
       const { rows, skipped, ignored } = report;
       const calendar = report.format === "Medvind";
       importRows = rows.map((p) => {
-        const tour = tourForDate(id, p.num, p.d);
+        const tour = importedTour(id, p);
         const v = {
           ...p,
           jobId: id,
@@ -1180,6 +1228,10 @@ document.addEventListener("click", async (e) => {
   if (dashboardAction(action, s, n)) return;
   if (action.startsWith("backup-")) return handleBackup(action, n);
   switch (action) {
+    case "hideSuggestion":
+      return hideSuggestion(n);
+    case "reviewTour":
+      return reviewTour(n);
     case "tourDay":
       return pickWeekday(target);
     case "newJob":
@@ -1245,6 +1297,7 @@ document.addEventListener("click", async (e) => {
       });
     case "go":
       if (n === 0 && view === 0) scheduleWeek = false;
+      if (n === 2) tab = 0;
       return go(n);
     case "theme":
       return persistTheme(n);
@@ -1467,6 +1520,12 @@ document.addEventListener("input", (e) => {
     t.form.elements.verified.checked = false;
     if (t.name === "incomeYear") $("#rate-hint").textContent = "";
   }
+  if (
+    t.form?.dataset.form === "reg" &&
+    !tab &&
+    ["timesOnly", "num"].includes(t.name)
+  )
+    syncTourFields(t.form);
   if (t.form?.dataset.form === "reg" && t.closest(".travel-fields"))
     t.form.dataset.travelChanged = "yes";
   if (t.form?.dataset.form === "travel") previewTravel();
@@ -1488,6 +1547,7 @@ document.addEventListener("change", (e) => {
     calc();
   }
   if (t.name === "jobFilter") return pickJob(+t.value);
+  if (t.name === "variant") return setVariant(t.form);
   if (t.name === "filter") {
     filter = +t.value;
     render();
@@ -1633,23 +1693,39 @@ document.addEventListener("submit", (e) => {
   if (type === "reg") {
     v.num = v.num.trim().toUpperCase();
     v.name = v.name.trim();
-    if (!v.name || !v.num) return fail("Fyll i båda fälten.");
+    if (tab && (!v.name || !v.num)) return fail("Fyll i båda fälten.");
+    if (!tab && !v.name) v.name = v.num ? "Vakt " + v.num : times(v);
     if (
       register().some(
         (x) =>
           (tab || jobId(x) === v.jobId) &&
           x.num === v.num &&
+          (v.num || (x.start === v.start && x.end === v.end)) &&
           (id === "" || x.id != id),
       )
     )
-      return fail("Numret eller koden används redan.");
+      return fail(
+        v.num
+          ? "Numret eller koden används redan."
+          : "En tur utan vaktnummer finns redan för de tiderna.",
+      );
     if (!tab) {
-      v.days = selectedWeekdays(f);
+      v.timesOnly = !v.num || !!v.timesOnly;
+      v.days = selectedWeekdays(f) || (v.timesOnly ? everyDay : null);
       if (!v.days) {
         f.querySelector(".tourDays [role=alert]").textContent =
           "Välj minst en veckodag eller Alla dagar.";
         f.querySelector(".tourDays button").focus();
         return;
+      }
+      if (f.dataset.review) {
+        const group = tourSuggestions().find(
+          (g) => g.id === Number(f.dataset.review),
+        );
+        if (!group || group.jobId !== v.jobId || group.num !== v.num)
+          return fail("Förslaget har ändrats. Öppna det igen.");
+        delete v.variant;
+        return saveReviewedTour(v, group);
       }
       v.travel = {};
       const original = register().find((x) => x.id == id)?.travel ?? {};

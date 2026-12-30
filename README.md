@@ -72,6 +72,16 @@ Välj **Alla jobb** eller ett jobb i menyn. Filtret gäller schema, inkorg, ture
 
 Under **Turer → Ny tur** eller **Ändra tur** kan du markera flera veckodagar, till exempel fredag och söndag. Tryck på en markerad dag för att ta bort den. **Alla dagar** återställer valet. När schemat importeras matchas turen mot jobb, vaktnummer och passets startdag. Avvikande dagar visas i inkorgen.
 
+## Nya turer från schemat
+
+**Turer → Att granska** visar okända turer från scheman som redan ligger i kalendern för olåsta år. Siffran på **Turer** visar hur många förslag som finns för valt jobb. Ett vaktnummer ger ett förslag per jobb. Välj **Granska**, kontrollera tiderna och tryck **Spara tur**. Destination är valfri. Om tiderna eller rasten varierar visas den vanligaste kombinationen först. Du kan välja en annan. De markerade veckodagarna kommer från passens startdatum.
+
+Med **Kontrollera bara start och slut** slipper du varningar om ändrad veckodag och rast för den turen. Passets egen rast används fortfarande. Medvindspass utan vaktnummer grupperas per jobb efter exakt start- och sluttid. Ledighet och pass med frånvaro skapar inga förslag.
+
+Saknas rast i en importerad textrad kan turens rast fyllas i på obekräftade pass. En angiven rast, även noll minuter, behålls. **Dölj** tar bort förslaget för de aktuella passen. Det kan visas igen vid nya pass.
+
+Att spara en tur bekräftar inga arbetspass. Du kan godkänna dina pass även om det finns turer kvar att granska. Rensar du en månad försvinner förslag som bara fanns där. Sparade turer finns kvar.
+
 ## Rensa en månad
 
 Öppna **⋮** intill månaden och välj **Rensa månad**. I vyn Alla jobb väljer du ett jobb. Kontrollera jobb, månad och antal poster innan du bekräftar. Då tas schemaposter och tillhörande resor bort för valt jobb. Ett nattpass hör till månaden då det börjar. Turer, inställningar, andra jobb och övriga månader finns kvar.

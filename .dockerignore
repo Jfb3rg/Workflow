@@ -14,6 +14,7 @@
 !src/
 !src/app.js
 !src/jobs.js
+!src/tour-review.js
 !src/travel.js
 !src/rules.js
 !src/declaration.js
