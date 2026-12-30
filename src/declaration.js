@@ -55,6 +55,9 @@ function travelFields(v, actual) {
     commuteFields(v) +
     "<hr><h3>2.2 · Tjänsteresa i Sverige</h3>" +
     choice("service", "Inrikes tjänsteresa", maybe) +
+    (!actual
+      ? "<small>Om båda tiderna lämnas tomma används tidsvalet från din profil.</small>"
+      : "") +
     (actual
       ? field("place", "Resmål", v.place, "text", 'maxlength="60"')
       : "") +
@@ -133,11 +136,22 @@ function tourDefaults(t) {
   const values = { ...t?.travel };
   // Tidigare versioner sparade tomma fält även när turen saknade pendlingsuppgifter.
   if (!commuteKeys.some((k) => values[k])) Object.assign(values, db.commute);
-  return { allowance: db.allowance, ...values };
+  return {
+    service: db.serviceDefault ?? "yes",
+    allowance: db.allowance,
+    ...values,
+  };
 }
 function travelDraft(p) {
   const t = matchedTour(p);
-  return p.travel ?? p.previousTravel ?? { place: t?.name, ...tourDefaults(t) };
+  if (p.travel || p.previousTravel) return p.travel ?? p.previousTravel;
+  const draft = { place: t?.name, ...tourDefaults(t) };
+  if (db.timeDefault !== "manual" && !draft.depart && !draft.back) {
+    draft.depart = p.start;
+    draft.back = p.end;
+    draft.nextDay = p.end < p.start ? "1" : "0";
+  }
+  return draft;
 }
 function severalPasses(p) {
   return db.passes.some((q) => q.id !== p.id && q.d === p.d && !off(q));
@@ -347,8 +361,7 @@ function recurringTrips() {
       !matchedTour(p)?.travel
     )
       continue;
-    if (sourceActive(p) && p.blocks.some((b) => absenceCodes.includes(b.code)))
-      continue;
+    if (checkPass(p)) continue;
     const v = travelDraft(p);
     const result = travelResult(p, v, now, severalPasses(p));
     const states = [result.commute.state, result.service.state];
@@ -357,8 +370,8 @@ function recurringTrips() {
   }
   return entries;
 }
-function showRecurring() {
-  const trips = recurringTrips();
+function showRecurring(month) {
+  const trips = recurringTrips().filter(({ p }) => !month || ym(p.d) === month);
   if (!trips.length) return notify("Inga färdiga förslag.");
   show(
     "Bekräfta resor",
@@ -396,6 +409,6 @@ function showRecurring() {
           )
           .join(""),
       ),
-    B("close", "Avbryt") + submit("Bekräfta valda"),
+    B("all", "Markera alla") + submit("Bekräfta valda"),
   );
 }

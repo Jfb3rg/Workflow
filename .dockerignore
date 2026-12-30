@@ -21,3 +21,6 @@
 !static/
 !static/icon.svg
 !static/workflow.png
+
+!src/schedule.js
+!src/schedule.css

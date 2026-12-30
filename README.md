@@ -64,13 +64,15 @@ Kör `./start.sh` och öppna http://127.0.0.1:8717 på samma dator. Compose anv�
 
 För en egen backupmapp med Compose, kör `BACKUP_PATH=/absolut/sökväg ./start.sh` med en befintlig skrivbar mapp. Ange samma variabel vid nästa start.
 
-Lägg till turer i **Turer & koder**. Under **Kalender** kan du registrera och bekräfta pass, ändra tider, ange raster och registrera frånvaro.
+## Schema och inkorg
 
-I **Översikt** kan du byta månad med pilarna. Tryck på en stapel för att öppna månaden i kalendern. Arbetstid och rast summeras för bekräftade pass. Antalet arbetspass och nattpass omfattar även planerade pass.
+Bannern visar ditt pågående eller nästa pass, även över midnatt. Tryck på passet för att öppna det. Bilden av vägen visas från start. Bildknappen växlar till en kompakt rad med samma uppgifter. Valet sparas i webbläsaren.
 
-Det preliminära avdraget visar 2.1 efter årsgränsen plus 2.2 för valt år. Tryck på beloppet för att granska underlaget i **Deklaration**. Om årets belopp behöver kontrolleras visas ett streck.
+Under **Schema** kan du bläddra mellan månader, växla till vecka och trycka på en dag för att se pass eller lägga till ett nytt. **Filter och lista** öppnar den detaljerade kalendern. Du hittar årsdiagrammet och preliminära avdrag under schemat.
 
-**Pågående pass** följer nattpass över midnatt. När ett pass slutar dyker det upp under **Att bekräfta**. Klockan för aviseringar visar obekräftade pass per öppet år, även när du tittar på en annan månad.
+**Inkorg** gäller den valda månaden. På mobilen når du den via menyn längst ned. Orange markeringar visar vilka dagar du behöver granska. Pass med exempelvis ändrade tider jämfört med en sparad tur, övertid, delvis frånvaro eller flera pass på samma dag granskar du var för sig. Klockan visar obekräftade pass även från andra öppna år.
+
+Kontrollera passen under **Visa lista**. Om de stämmer kan du bekräfta alla i den gruppen med ett tryck. Du kan ångra senaste ändringen i inkorgen så länge fliken är öppen. Resor bekräftas separat. Välj **Granska sparade turer** för att gå igenom färdiga reseförslag tillsammans. I inkorgen visas förslag för vald månad och under **Årsunderlag** för hela året.
 
 ## Skatteregler för ett nytt år
 
@@ -85,8 +87,8 @@ Markera att du kontrollerat beloppen och villkoren och välj **Spara år**. Om r
 
 Under **Inställningar → Mina arbetsresor** anger du vanliga enkelresor, färdsätt, avstånd och eventuell tidsvinst eller biljettkostnad. Spara profilen. Nya turer och egna pass får uppgifterna som förslag. Du kan anpassa dem på turen och sedan för ett enskilt pass. Ett ändrat förval påverkar inte bekräftade resor.
 
-1. Öppna **Turer & koder → Ny tur → Resor och avstånd**. Ange de vanliga resorna för vaktnumret. Du kan fylla i dem även för en befintlig tur.
-2. Bekräfta arbetspasset när du har kontrollerat tiderna. Öppna **Deklaration** och välj år och månad. Välj ett pass för att granska de faktiska resorna. Återkommande resor med färdiga uppgifter kan markeras tillsammans under **Granska sparade turer**.
+1. Öppna **Turer → Ny tur → Resor och avstånd**. Ange de vanliga resorna för vaktnumret. Du kan fylla i dem även för en befintlig tur.
+2. Bekräfta arbetspasset när du har kontrollerat tiderna. Öppna **Årsunderlag** och välj år och månad. Välj ett pass för att granska de faktiska resorna. Återkommande resor med färdiga uppgifter kan markeras tillsammans under **Granska sparade turer**.
 3. Kontrollera 2.1 och 2.2 var för sig. Spara med **Bekräfta resor**. Om du ändrar passets tider, kod, datum eller tur behöver du bekräfta resorna på nytt. Ändringar i turregistret lämnar redan bekräftade resor orörda.
 4. Välj **Hämta PDF** för ett lokalt underlag med månadsbelopp, beräkningar per arbetspass och klickbara källor. Du kan låsa avslutade år och låsa upp dem igen.
 
@@ -98,13 +100,13 @@ Grönt visar att de inlagda kontrollerna är uppfyllda. Gult kräver manuell gra
 
 ## Skatteverkets källor
 
-I **Deklaration** finns direktlänkar för 2.1 (arbetsresor och skiftarbete) och 2.2 (tjänsteresor och traktamente). Välj inkomstår för att se eventuell årsspecifik broschyr. För 2026 öppnas SKV 354 på sidan 11 i PDF-läsare som stöder sidlänkar. Skatteverkets webbsidor uppdateras löpande, så kontrollera vilket år beloppen gäller. Länkarna öppnas i en ny flik och innehåller inga schemauppgifter.
+I **Årsunderlag** finns direktlänkar för 2.1 (arbetsresor och skiftarbete) och 2.2 (tjänsteresor och traktamente). Välj inkomstår för att se eventuell årsspecifik broschyr. För 2026 öppnas SKV 354 på sidan 11 i PDF-läsare som stöder sidlänkar. Skatteverkets webbsidor uppdateras löpande, så kontrollera vilket år beloppen gäller. Länkarna öppnas i en ny flik och innehåller inga schemauppgifter.
 
-Under **Inställningar → Mina arbetsresor** är **Inget traktamente** förvalt. Ändra vid behov och välj **Spara profil**. Förvalet visas under 2.2 och påverkar inte registrerade pass.
+Under **Inställningar → Profil och resor → Mina tjänsteresor** är inrikes, passets tider och inget traktamente förvalda för nya reseförslag. När båda restiderna saknas fylls passets start, slut och eventuell återkomst nästa dag i. Egna val och tider på sparade turer har företräde. Förvalen påverkar inte redan bekräftade resor. Kontrollera de verkliga tiderna innan du bekräftar.
 
 ## Importera schema
 
-**Importera schema** läser en textbaserad månadskalender från Medvind. Kontrollera perioden, raderna och summeringen i förhandsgranskningen. Endast arbetspass hamnar i listan att bekräfta. Appen lägger bara till valda poster och skriver inte över tidigare pass. Originalfilen sparas inte. Du kan ångra den senaste ändringen under Inställningar medan fliken är öppen.
+**Importera** läser en textbaserad månadskalender från Medvind. Kontrollera perioden, raderna och summeringen i förhandsgranskningen. Endast arbetspass hamnar i listan att bekräfta. Appen lägger bara till valda poster och skriver inte över tidigare pass. Originalfilen sparas inte. Du kan ångra den senaste ändringen under Inställningar medan fliken är öppen.
 
 - Ett nattpass hör till startdagen. Slutet visas också på nästa dag. Ledig innebär att inget nytt pass börjar den dagen.
 - Bara Ar och ÖT i en importerad tidsrad är arbetstid. Ra är rast. Tb är timbank, Ko är komp och Sj är sjukfrånvaro, oavsett vaktnummer. De tre koderna syns i kalendern, filtren och en separat del av summeringen. De ökar varken arbetstid, övertid, antalet arbetspass eller antalet nattpass. Inget saldo ändras.

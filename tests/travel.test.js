@@ -178,3 +178,29 @@ test("Äldre årslås behåller 2026 års regler och kontrollerar saknade underl
   assert.equal(report().missing, true);
   assert.equal(rates(2026), null);
 });
+test("Förslag på inrikesresor följer passet utan att skriva över sparade tider", () => {
+  init(2026, {});
+  const night = draft(p);
+  assert.equal(night.service, "yes");
+  assert.equal(night.depart, "17:00");
+  assert.equal(night.back, "07:00");
+  assert.equal(night.nextDay, "1");
+  assert.equal(draft({ ...p, start: "06:00" }).nextDay, "0");
+  init(2026, { timeDefault: "manual", serviceDefault: "" });
+  assert.equal(draft(p).depart, undefined);
+  assert.equal(draft(p).service, "");
+  init(2026, {
+    tours: [
+      {
+        id: 1,
+        travel: { service: "no", depart: "17:30", back: "06:30", nextDay: "1" },
+      },
+    ],
+  });
+  const saved = draft({ ...p, t: 1 });
+  assert.equal(saved.depart, "17:30");
+  assert.equal(saved.back, "06:30");
+  assert.equal(saved.service, "no");
+  init(2026, { tours: [{ id: 1, travel: { service: "" } }] });
+  assert.equal(draft({ ...p, t: 1 }).service, "");
+});
