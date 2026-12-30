@@ -1,4 +1,5 @@
 """WorkFlow — lokal utvecklingsversion för en användare."""
+import hmac
 import io
 import json
 import os
@@ -60,6 +61,28 @@ with closing(sqlite3.connect(path)) as con:
 copies = Backups(path)
 
 
+def login_tag(password_hash):
+    # Koppla sessionen till aktuellt lösenord utan att lägga lösenordshashen i kakan.
+    return hmac.digest(app.secret_key, password_hash.encode(), "sha256").hex()
+
+
+def signed_in():
+    tag = session.get("authenticated")
+    if not isinstance(tag, str):
+        return False
+    with closing(sqlite3.connect(path)) as db:
+        row = db.execute("SELECT password_hash FROM account WHERE singleton=1").fetchone()
+    return bool(row and hmac.compare_digest(tag, login_tag(row[0])))
+
+
+def password_error(password, repeat):
+    if not 10 <= len(password) <= 256:
+        return "Använd mellan 10 och 256 tecken."
+    if password != repeat:
+        return "Lösenorden stämmer inte överens."
+    return ""
+
+
 @app.before_request
 def local():
     if request.endpoint == "restore_backup":
@@ -71,7 +94,7 @@ def local():
             abort(400)
     if request.method in {"POST", "PUT"} and request.headers.get("Origin") != request.host_url.rstrip("/"):
         abort(403)
-    if lan and not session.get("authenticated") and request.endpoint not in {"login", "logo_svg", "logo_png"}:
+    if lan and request.endpoint not in {"login", "logo_svg", "logo_png"} and not signed_in():
         if request.path.startswith("/api/"):
             abort(401)
         return redirect("/login")
@@ -90,20 +113,45 @@ def login():
             if creating != (row is None):
                 return redirect("/login")
             if creating:
-                if not 10 <= len(password) <= 256:
-                    error = "Använd mellan 10 och 256 tecken."
-                elif password != request.form.get("repeat"):
-                    error = "Lösenorden stämmer inte överens."
-                elif not db.execute("INSERT OR IGNORE INTO account VALUES (1, ?)",
-                                    (generate_password_hash(password),)).rowcount:
-                    return redirect("/login")
-            elif len(password) > 256 or not check_password_hash(row[0], password):
-                error = "Fel lösenord."
+                error = password_error(password, request.form.get("repeat"))
+                if not error:
+                    password_hash = generate_password_hash(password)
+                    if not db.execute("INSERT OR IGNORE INTO account VALUES (1, ?)",
+                                      (password_hash,)).rowcount:
+                        return redirect("/login")
+            else:
+                password_hash = row[0]
+                if len(password) > 256 or not check_password_hash(password_hash, password):
+                    error = "Fel lösenord."
             if not error:
                 session.clear()
-                session["authenticated"] = True
+                session["authenticated"] = login_tag(password_hash)
                 return redirect("/")
     return render_template("login.html", setup=row is None, error=error)
+
+
+@app.post("/api/password")
+def change_password():
+    if not lan:
+        abort(404)
+    password = request.form.get("password", "")
+    current = request.form.get("current", "")
+    error = password_error(password, request.form.get("repeat"))
+    if error:
+        return jsonify(error=error), 400
+    with closing(sqlite3.connect(path)) as db, db:
+        old = db.execute("SELECT password_hash FROM account WHERE singleton=1").fetchone()[0]
+        if len(current) > 256 or not check_password_hash(old, current):
+            return jsonify(error="Nuvarande lösenord stämmer inte."), 400
+        if current == password:
+            return jsonify(error="Välj ett annat lösenord än det nuvarande."), 400
+        new_hash = generate_password_hash(password)
+        if not db.execute("UPDATE account SET password_hash=? WHERE singleton=1 AND password_hash=?",
+                          (new_hash, old)).rowcount:
+            abort(409)
+    session.clear()
+    session["authenticated"] = login_tag(new_hash)
+    return jsonify(ok=True)
 
 
 @app.post("/logout")

@@ -413,6 +413,8 @@ function landscape() {
   c.scale(scale, scale);
   let seed = 2757;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const theme = currentTheme();
+  if (theme.accent) return neonLandscape(c, w, h, rand, theme);
   const x = w * (w < 520 ? 0.718 : 0.74),
     y = h * (w < 520 ? 0.415 : 0.36);
   const sky = c.createLinearGradient(0, 0, 0, h);

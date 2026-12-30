@@ -6,6 +6,8 @@ Svensk schemakalender för Unraid och Docker. Importera ett månadsschema från 
 
 [MIT-licens](LICENSE) · [Unraid-mall](unraid/workflow.xml) · [Installationsskript](install-unraid.sh) · [Docker-avbild](https://github.com/Jfb3rg/Workflow/pkgs/container/workflow)
 
+Se temat Y2K Cyber med ett fiktivt schema på [mobil](docs/y2k-mobil.png) eller [dator](docs/y2k.png). [Visa alla teman](docs/teman.png).
+
 ## Installera på Unraid
 
 ### 1. Kopiera kommandot
@@ -32,6 +34,10 @@ När du ser **Klart!**, öppna **Docker → Add Container**. Välj **workflow** 
 ### 3. Öppna WorkFlow
 
 Klicka på WorkFlow-ikonen under **Docker** och välj **WebUI**. Öppna via serverns IP-adress. Välj ett unikt lösenord direkt. Den första besökaren kan skapa lösenordet. Använd bara ett betrott lokalt nät eftersom webbgränssnittet körs över HTTP. Öppna inte porten mot internet.
+
+**Inställningar → Byt lösenord** finns i nätverksversionen. Ange nuvarande lösenord och upprepa det nya. En unik lösenfras med flera ord går bra. Längden är 10–256 tecken. Den aktuella webbläsaren förblir inloggad. Övriga enheter behöver logga in igen. Schemat påverkas inte.
+
+Under **Inställningar → Utseende** finns ljust och mörkt läge samt nio färgteman med varsin vägbanner. Välj till exempel **Y2K Cyber**. Knappen **Effekter** styr glöd, färgrörelser och skärmlinjer. Temat och effektvalet sparas i WorkFlow och gäller på alla dina enheter. Rörelserna följer enhetens inställning för minskad rörelse.
 
 ## Uppdatering och säkerhetskopior
 
@@ -121,7 +127,13 @@ Välj **Statistik → Vecka, Månad eller År** och använd pilarna för att byt
 
 **2.1 Till och från jobbet** gäller resan mellan hemmet och arbetsplatsen. Ange kortaste vägen i kilometer enkel väg. En tur och retur räknas en gång per pass även över midnatt. Resvägen används för alla öppna år. Med **Egen bil – beräknad resekostnad** visas en uppskattad kostnad. Välj rätt villkor för tidsvinst eller saknad kollektivtrafik för att ta med beloppet i underlaget. Kontrollera tidsvinsten per skift. För kollektivtrafik anger du kostnaden per pass utan att dubbelräkna biljetter. Månadssumman visas före årsgränsen. Årsgränsen dras en gång i årsberäkningen.
 
-**2.2 Nattjobb med lastbil** räknas automatiskt när ett godkänt pass täcker hela natten 00–06. Passets start och slut används för avresa och återkomst. Inrikes resa och inget traktamente är förvalda. Ingen logi läggs till automatiskt. Ett sparat nej till den äldre frågan om ökade utgifter och övernattning ligger utanför det preliminära beloppet i appen och PDF-filen. Det är en annan fråga än den om traktamente. Öppna **Årsunderlag → 2.2 → Visa pass med sparat nej** för att se vilka pass det gäller och om svaret finns på passet eller turen. Schemabeloppet inkluderar även de passen. Schablonen är preliminär. Kontrollera avstånd och ökade utgifter före deklaration.
+**2.2 Nattjobb med lastbil** beräknas preliminärt för avslutade och godkända inrikes tjänsteresor som täcker hela natten 00–06. WorkFlow använder normalt passets tider. För en vanlig kvällsresa med hemkomst nästa morgon under 2026 ger två halva dagar 150 + 150 kr. Inget traktamente är förvalt och ingen logi läggs till automatiskt.
+
+Enligt [Skatteverkets vägledning för nattarbete](https://www4.skatteverket.se/rattsligvagledning/edition/2026.12/327486.html) kan även den som arbetar hela natten uppfylla kravet på övernattning. Kontrollera att tjänsteresan medförde ökade utgifter och att du var utanför den vanliga verksamhetsorten hela 00–06, mer än 50 km från både bostaden och tjänstestället. [Skatteverkets belopp för 2026](https://www.skatteverket.se/privat/skatter/beloppochprocent/2026/beloppochprocent2026kortversion.4.1522bf3f19aea8075ba21.html) gäller för inkomståret 2026.
+
+**Ändring för öppna år**. Den äldre frågan om både ökade utgifter och övernattning styr inte längre schablonen för vanliga arbets- och övertidspass. Granska därför beräkningen om du har använt den frågan för att undanta pass. Inställningen **Ingen tjänsteresa** gäller fortfarande. Låsta år behåller sina sparade belopp.
+
+I **Årsunderlag → 2.2** ser du antalet resor per belopp. Öppna sammanställningen för att se medräknade pass per månad och orsaken för varje avslutat nattpass som hamnar utanför.
 
 **Undantag** kan du ange på en sparad tur eller under **Ändra resor för passet**. Ett eget val på passet går först, därefter turen och sedan profilen. Vid ändring av ett pass med egna reseuppgifter behöver du kontrollera dem på nytt. Frånvaro som TB, KO och SJ ger inga resebelopp. Pass över årsskiftet, flera pass samma dag, fria måltider och traktamente kan kräva särskild bedömning.
 

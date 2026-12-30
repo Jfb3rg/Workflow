@@ -82,8 +82,16 @@ def create_report(a):
             True,
         )
         if "scheduledTrips" in a:
+            amounts = {}
+            for entry in a["items"]:
+                if entry["service"]["state"] == "green":
+                    amount = entry["service"]["total"]
+                    amounts[amount] = amounts.get(amount, 0) + 1
+            if amounts:
+                line(" + ".join(f"{n} × {money(rate)}" for rate, n in amounts.items()), 11, ink, True)
             line(
-                "Kontrollera övernattning, ökade utgifter och avstånd före deklaration."
+                "Preliminärt underlag. Nattarbete under hela 00–06 kan uppfylla kravet på övernattning. "
+                "Kontrollera ökade utgifter och avstånd före deklaration."
             )
             if a.get("estimatedTrips"):
                 line(

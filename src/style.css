@@ -1700,22 +1700,20 @@ textarea {
     font-size: 16px;
   }
 }
-.excludedNights {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
+.nightDetails {
+  margin: 6px 0 12px;
 }
-.excludedNights summary {
+.nightDetails summary {
   font-weight: 620;
   font-size: 14px;
   color: var(--accent);
   margin-top: 8px;
   cursor: pointer;
 }
-.excludedNights details > * + * {
+.nightDetails details > * + * {
   margin-top: 10px;
 }
-.excludedNights .link {
+.nightDetails .link {
   text-align: left;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -1735,5 +1733,25 @@ textarea {
   }
   .stats .switch button {
     flex: 1;
+  }
+}
+
+.nightDetails details[open] {
+  margin-bottom: 14px;
+}
+.nightReason {
+  margin: 8px 0;
+}
+.nightReason small {
+  color: var(--warn);
+}
+@media (min-width: 961px) {
+  .shortcuts:has([data-a="changePassword"]) {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+@media (max-width: 960px) {
+  .shortcuts [data-a="changePassword"] {
+    grid-column: 1/-1;
   }
 }

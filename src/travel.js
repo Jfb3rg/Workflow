@@ -69,7 +69,17 @@ function serviceCost(v, rates, p) {
       cursor = end;
     }
   }
-  if (to < 1800) return skipped("Passet täcker inte hela natten 00–06.");
+  if (to < 1800) {
+    if (from === 0 && to >= 360)
+      return review(
+        "Avresa vid midnatt. Kontrollera avresedag och resans längd.",
+      );
+    return skipped(
+      v.nextDay === "1"
+        ? "Resan slutar före kl. 06.00."
+        : "Resan täcker inte hela natten 00–06.",
+    );
+  }
   if ([v.homeKm, v.baseKm].some((km) => km != null && km !== "" && +km <= 50))
     return excluded("Det krävs mer än 50 km från både hem och tjänsteställe.");
   if (v.allowance !== "none")
@@ -80,15 +90,8 @@ function serviceCost(v, rates, p) {
   const first = from < 720 ? rates.day : rates.half;
   const last = to > 1440 + 1140 ? rates.day : rates.half;
   const formula = "Avresa " + first + " kr + hemkomst " + last + " kr";
-  // Räkna schemats schablon utan krav på profilval. Behåll ett äldre
-  // uttryckligt nej separat så att det inte blir ett avdragsyrkande.
-  if (v.extra === "no") {
-    return estimate(
-      formula +
-        " · sparat nej om ökade utgifter och övernattning. Ingår inte i underlaget.",
-      first + last,
-    );
-  }
+  // Den utgångna frågan "extra" blandade ihop vila och ökade utgifter.
+  // Vanliga arbetspass bedöms utifrån resan. service=no är ett eget undantag.
   if (!["AR", "ÖT"].includes(p.code) && v.extra !== "yes")
     return review("Kontrollera tjänsteresan för den egna schemakoden.");
   let lodging = 0;

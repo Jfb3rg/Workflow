@@ -153,7 +153,7 @@ with sync_playwright() as pw, TemporaryDirectory() as out:
         click("pdf")
     download.value.save_as(doc)
     text = check_output(["pdftotext", "-layout", doc, "-"]).decode()
-    assert "900,00" in text and "300,00" in text and "tidigare Nej" in text
+    assert "900,00" in text and "300,00" in text and "tidigare Nej" not in text
     assert not errors, errors
     browser.close()
     print("Resor och PDF OK")

@@ -267,7 +267,7 @@ function render() {
   if (selected === today && view !== 3) selected = now.slice(0, 10);
   today = now.slice(0, 10);
   if (view !== 3) year = Number(selected.slice(0, 4));
-  document.documentElement.classList.toggle("dark", db.dark);
+  applyTheme();
   document.title = "WorkFlow · " + nav[view];
   if (jobFilter && !jobSettings(jobFilter)) jobFilter = 0;
   const queue = view === 0 ? monthQueue() : null;
@@ -605,6 +605,48 @@ function taxReferences(a) {
     <small>Länkarna öppnas i en ny flik. Kontrollera att uppgifterna gäller inkomstår ${year}.</small></div>
   </section>`;
 }
+function passwordDialog() {
+  const limits =
+    'required minlength="10" maxlength="256" autocomplete="new-password"';
+  show(
+    "Byt lösenord",
+    form(
+      "password",
+      field(
+        "current",
+        "Nuvarande lösenord",
+        "",
+        "password",
+        'required maxlength="256" autocomplete="current-password"',
+      ) +
+        field("password", "Nytt lösenord", "", "password", limits) +
+        field("repeat", "Upprepa nytt lösenord", "", "password", limits) +
+        "<small>Välj minst 10 tecken, gärna flera ord som du minns. Andra enheter loggas ut.</small>",
+    ),
+    B("close", "Avbryt") + submit("Byt lösenord"),
+  );
+}
+async function savePassword(f, fail) {
+  const values = new FormData(f);
+  if (values.get("password") !== values.get("repeat"))
+    return fail("Lösenorden stämmer inte överens.");
+  const button = modal.querySelector('[form="edit"]');
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    const r = await fetch("/api/password", { method: "POST", body: values });
+    if (r.status === 401 || r.status === 409) return location.replace("/login");
+    if (!r.ok)
+      return fail((await r.json()).error || "Kunde inte byta lösenord.");
+    f.reset();
+    if (f.isConnected) modal.close();
+    notify("Lösenordet är ändrat. Andra enheter har loggats ut.");
+  } catch {
+    fail("Kunde inte bekräfta bytet. Kontrollera anslutningen.");
+  } finally {
+    button.disabled = false;
+  }
+}
 function prefs() {
   const job = jobSettings(currentJob());
   return `<div class="stack preferences">
@@ -613,10 +655,11 @@ function prefs() {
       ${B("jump:profile", "Profil och resor", "user-round", "link")}
       ${B("jump:rules", "Skatteregler", "file-text", "link")}
       ${B("jump:appearance", "Utseende", "moon", "link")}
+      ${lan ? B("changePassword", "Byt lösenord", "lock-keyhole", "link") : ""}
     </nav>
     <section class="card pad stack" id="backups">${backupPanel()}</section><div id="profile" class="card pad stack"><h2>Jobbprofil</h2><form data-form="profile" data-job="${currentJob()}" class="stack">${field("profile", "Jobbnamn", job.profile, "text", 'required maxlength="28"')}${field("company", "Arbetsgivare", job.company, "text", 'maxlength="50"')}
   <hr>${usualFields(job)}
-  <div><button class="btn primary">Spara profil</button></div></form></div>${rulesPanel()}<div id="appearance" class="card pad stack">${lan ? B("logout", "Logga ut", "log-out") : ""}<hr><h3>Utseende</h3>${seg("theme", [I("sun") + "Ljust", I("moon") + "Mörkt"], +db.dark)}<hr><div class="flex wrap">${B("undo", "Ångra senaste ändring", "undo-2", "btn", undo ? "" : "disabled")}</div></div></div>`;
+  <div><button class="btn primary">Spara profil</button></div></form></div>${rulesPanel()}<div id="appearance" class="card pad stack">${lan ? B("logout", "Logga ut", "log-out") : ""}<hr>${appearance()}<hr><div class="flex wrap">${B("undo", "Ångra senaste ändring", "undo-2", "btn", undo ? "" : "disabled")}</div></div></div>`;
 }
 function show(title, body, foot = "") {
   modal.innerHTML = `<header class="between"><h2>${title}</h2>${icon("close", "x", "Stäng", "small plain")}</header><div class="inside stack">${body}</div>${foot ? '<footer class="flex wrap">' + foot + "</footer>" : ""}`;
@@ -1081,8 +1124,6 @@ function go(n) {
   render();
   window.scrollTo(0, 0);
 }
-const persistTheme = (n) =>
-  update("Utseendet har sparats.", () => (db.dark = !!n));
 const nextId = (arr) => 1 + Math.max(0, ...arr.map((a) => a.id));
 function approve(ps) {
   if (ps.some((p) => locked(p.d))) return notify("Året är låst.");
@@ -1190,6 +1231,8 @@ document.addEventListener("click", async (e) => {
       if (n === 0 && view === 0) scheduleWeek = false;
       if (n === 2) tab = 0;
       return go(n);
+    case "effects":
+      return persistTheme();
     case "theme":
       return persistTheme(n);
     case "close":
@@ -1357,17 +1400,6 @@ document.addEventListener("click", async (e) => {
         B("go:1", "Öppna kalendern", "calendar-days", "btn primary"),
       );
     }
-    case "sourceTour":
-      tab = 0;
-      if (
-        !db.tours.some((t) => t.id === n) ||
-        db.passes.some((x) => x.t === n && locked(x.d))
-      )
-        return notify("Turen används i ett låst år.");
-      editReg(s);
-      $("#edit .tour-travel").open = true;
-      $("#edit [name=extra]")?.focus();
-      return;
     case "editreg":
     case "dup":
       if (
@@ -1402,6 +1434,8 @@ document.addEventListener("click", async (e) => {
       return jobTask("import");
     case "backup":
       return location.assign("/api/backup");
+    case "changePassword":
+      return passwordDialog();
     case "logout":
       if ((await fetch("/logout", { method: "POST" })).ok)
         location.replace("/login");
@@ -1482,6 +1516,7 @@ document.addEventListener("submit", (e) => {
       f.querySelector("#err")
         ? (f.querySelector("#err").textContent = t)
         : notify(t);
+  if (type === "password") return savePassword(f, fail);
   if (type === "newJob") return createJob(v.profile, fail);
   if (type === "backup-settings")
     return backupAction(() =>

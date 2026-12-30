@@ -132,32 +132,43 @@ with sync_playwright() as pw:
       year=2026;selected="2026-03-01";go(0)
     }"""
     )
-    assert "1 200 kr" in text(".monthAmounts")
-    assert "1 200 kr" in text(".hero .amount")
+    assert "3 000 kr" in text(".monthAmounts")
+    assert "3 000 kr" in text(".hero .amount")
     click("go:3")
-    assert "1 200 kr" in text(".tax-groups section:last-child strong")
-    assert "3 000 kr" in text(".excludedNights") and "1 800 kr" in text(
-        ".excludedNights"
+    assert "3 000 kr" in text(".tax-groups section:last-child strong")
+    assert "10 × 300 kr" in text(".nightDetails")
+    assert "tidigare Nej" not in text(".tax-summary")
+    page.evaluate(
+        """() => {
+      db.passes.push({...find(1),d:"2026-03-11",id:11,end:"05:59"},{...find(1),d:"2026-03-12",id:12,done:false});
+      render()
+    }"""
     )
-    page.click(".excludedNights summary")
-    assert page.locator('.excludedNights [data-a^="trip:"]').count() == 6
-    click("sourceTour:1")
-    assert page.input_value("select[name=extra]") == "no"
-    click("close")
-    assert "Sparat på turen" in text(".excludedNights") and "Sparat på passet" in text(
-        ".excludedNights"
+    page.evaluate(
+        """() => {
+      db.passes.push({...find(1),d:"2026-03-13",id:13,done:false});
+      const a=annualReport();
+      a.items.find(x=>x.id===13).service.state="future";
+      if (nightDetails(a).includes("3 nattpass utanför")) throw Error("Kommande pass räknades som avvikelse");
+      db.passes.pop()
+    }"""
     )
-    page.locator('.excludedNights [data-a^="trip:"]').first.click()
-    assert page.locator("select[name=extra]").is_visible()
+    page.click(".nightDetails summary")
+    assert "Mars · 10 pass" in text(".nightDetails")
+    assert "2 nattpass utanför" in text(".nightDetails")
+    assert "Resan slutar före" in text(".nightDetails")
+    assert "Bekräfta först" in text(".nightDetails")
+    click("trip:11")
+    assert not page.locator("select[name=extra]").count()
     click("close")
     with page.expect_download() as downloaded:
         click("pdf")
     doc = PdfReader(BytesIO(downloaded.value.path().read_bytes()))
     summary = " ".join(doc.pages[0].extract_text().split())
     assert (
-        "2.2 Tjänsteresor 1 200,00" in summary
-        and "1 800,00" in summary
-        and "3 000,00" in summary
+        "2.2 Tjänsteresor 3 000,00" in summary
+        and "10 × 300,00" in summary
+        and "tidigare Nej" not in summary
     ), summary[:500]
     assert not errors, errors
     browser.close()

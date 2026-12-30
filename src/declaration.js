@@ -122,12 +122,6 @@ function travelFields(v, actual) {
       num("baseKm", "Från tjänstestället, km"),
     ) +
     choice("allowance", "Traktamente", allowanceOptions) +
-    (v.extra === "no"
-      ? choice("extra", "Ökade utgifter och övernattning (tidigare svar)", [
-          ["no", "Nej · endast schemabelopp"],
-          ["", "Använd schemat"],
-        ])
-      : "") +
     choice("meals", "Fria måltider", [
       ["", "Kontrollera"],
       ["none", "Inga"],
@@ -163,7 +157,7 @@ function filterTravelFields(f) {
   const special = f.querySelector(".special-trip");
   if (special) special.hidden = noTrip;
   hide(
-    ["place", "purpose", "nextDay", "allowance", "extra", "meals", "lodging"],
+    ["place", "purpose", "nextDay", "allowance", "meals", "lodging"],
     noTrip,
   );
   hide(["cost"], noTrip || c.lodging.value !== "actual");
@@ -198,10 +192,14 @@ function tourDefaults(t, id = jobId(t)) {
 function travelDraft(p) {
   const t = matchedTour(p);
   if (p.previousTravel && !p.travel) return p.previousTravel;
-  if (p.travel) return withCommute(p.travel, tourDefaults(t, jobId(p)));
-  const draft = { place: t?.name, ...tourDefaults(t, jobId(p)) };
+  const defaults = tourDefaults(t, jobId(p));
+  // Äldre sparade avvikelser kan sakna fält. Behåll uttryckliga val och tider.
+  const draft = p.travel
+    ? withCommute({ ...defaults, ...p.travel }, defaults)
+    : { place: t?.name, ...defaults };
   if (
     jobSettings(jobId(p)).timeDefault !== "manual" &&
+    (!p.travel || (p.travel.depart == null && p.travel.back == null)) &&
     !draft.depart &&
     !draft.back
   ) {
@@ -288,8 +286,6 @@ function showTravel(p) {
     B("close", "Avbryt") + submit("Spara avvikelse"),
   );
   filterTravelFields($("#edit"));
-  const extra = $("#edit [name=extra]");
-  if (extra) extra.closest("details").open = true;
   previewTravel();
 }
 function previewTravel() {
@@ -348,6 +344,7 @@ function annualReport() {
       d: p.d,
       title: category(p) + jobSuffix(p),
       times: times(p),
+      nightShift: night(p),
       work: p.done ? dur(p) : 0,
       off: off(p),
       done: p.done,
@@ -390,43 +387,61 @@ function estimateNote(a) {
     notes.push("Uppskattningar ingår inte i avdraget.");
   return notes.join(" ");
 }
-function excludedNights(a) {
-  if (a.scheduledTrips == null || !a.estimatedTrips) return "";
-  const hits = a.items.filter(
-    (x) => x.service.estimate && x.travel?.extra === "no",
+function nightDetails(a) {
+  // Låsta underlag läses direkt ur den sparade årsrapporten.
+  if (a.scheduledTrips != null && a.estimatedTrips)
+    return (
+      "<small>Låst schemabelopp " +
+      cash(a.scheduledTrips) +
+      ". Utanför underlaget " +
+      cash(a.estimatedTrips) +
+      ".</small>"
+    );
+  const included = a.items.filter((x) => x.service.state === "green");
+  const outside = a.items.filter(
+    (x) =>
+      x.nightShift && !x.off && !["green", "future"].includes(x.service.state),
   );
-  const frozen = db.locked.includes(a.year);
-  const tours = new Map();
-  const links = hits
-    .map((x) => {
-      const p = frozen ? null : find(x.id);
-      const t = p && !p.travel && matchedTour(p);
-      if (t && !db.passes.some((x) => x.t === t.id && locked(x.d)))
-        tours.set(t.id, t);
-      const source = frozen
-        ? "Sparat årsunderlag"
-        : t
-          ? "Sparat på turen " + t.name
-          : "Sparat på passet";
-      const text = esc(
-        x.d + " · " + x.title + " · " + cash(x.service.estimate),
-      );
-      return (
-        "<div>" +
-        (p
-          ? B("trip:" + p.id, text, "chevron-right", "link")
-          : "<b>" + text + "</b>") +
-        "<small>" +
-        esc(source) +
-        "</small></div>"
-      );
+  if (!included.length && !outside.length) return "";
+  const rates = new Map();
+  for (const x of included)
+    rates.set(x.service.total, (rates.get(x.service.total) || 0) + 1);
+  const formula = [...rates]
+    .map(([rate, n]) => n + " × " + cash(rate))
+    .join(" + ");
+  const breakdown = a.months
+    .map((m, i) => {
+      const rows = outside.filter((x) => mon(x.d) === i);
+      const count = included.filter((x) => mon(x.d) === i).length;
+      if (!rows.length && !count) return "";
+      return `<div><div class="between wrap"><b>${esc(m.name)} · ${count} pass</b><b>${cash(m.trips)}</b></div>
+      ${rows
+        .map((x) => {
+          const text = esc(x.d + " · " + x.title + " · " + x.times);
+          const label = db.locked.includes(a.year)
+            ? text
+            : B(
+                (x.done ? "trip:" : "pass:") + x.id,
+                text,
+                "chevron-right",
+                "link",
+              );
+          return (
+            '<div class="nightReason">' +
+            label +
+            "<small>" +
+            esc(x.service.reason) +
+            "</small></div>"
+          );
+        })
+        .join("")}</div>`;
     })
     .join("");
-  return `<div class="excludedNights"><small>Schemabelopp ${cash(a.scheduledTrips)}. Av detta ligger ${cash(a.estimatedTrips)} utanför underlaget.</small>
-    <details><summary>Visa ${hits.length} pass med sparat nej</summary>
-    <small>En äldre fråga gällde ökade utgifter och hela natten utanför den vanliga verksamhetsorten. Svaret är separat från om du fick traktamente.</small>
-    ${[...tours.values()].map((t) => B("sourceTour:" + t.id, "Öppna turen " + esc(t.name + jobSuffix(t)), "route", "link")).join("")}
-    ${links}</details></div>`;
+  return `<div class="nightDetails">
+    <b>${formula || "0 medräknade pass"}</b>
+    <details><summary>${outside.length ? outside.length + " nattpass utanför beloppet" : "Visa per månad"}</summary>
+    ${outside.length && !db.locked.includes(a.year) ? "<small>Välj ett pass för att se uppgifterna. Även kortare nattpass visas här.</small>" : ""}
+    ${breakdown}</details></div>`;
 }
 function taxDashboard(a) {
   const frozen = db.locked.includes(year);
@@ -439,8 +454,8 @@ function taxDashboard(a) {
       <section><h3>2.1 Arbetsresor</h3><strong>${cash(a.gross)}</strong>
       <small>Före årsgränsen på ${cash(a.threshold)}. Möjligt avdrag efter gränsen är ${cash(a.net)}.</small></section>
       <section><h3>2.2 Tjänsteresor</h3><strong>${cash(a.trips)}</strong>
-      <small>${a.scheduledTrips == null ? "Tjänsteresor enligt sparat underlag." : "Preliminärt. Kontrollera övernattning, ökade utgifter och mer än 50 km från både hemmet och tjänstestället."}</small>
-      ${excludedNights(a)}</section>
+      ${nightDetails(a)}
+      <small>${frozen ? "Enligt låst årsunderlag." : "Preliminär beräkning. Nattarbete kan räknas som övernattning. Kontrollera ökade utgifter och att du var mer än 50 km från både hem och tjänsteställe hela 00–06."}</small></section>
     </div>`;
   return `<section class="card pad stack tax-summary">
     <div class="between wrap"><h2>Preliminärt underlag${multiJob() ? " · Alla jobb" : ""}</h2>${B("year", year + I("chevron-down"))}</div>
