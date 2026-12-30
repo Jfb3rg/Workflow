@@ -84,7 +84,8 @@ function serviceCost(v, rates, p) {
   // uttryckligt nej separat så att det inte blir ett avdragsyrkande.
   if (v.extra === "no") {
     return estimate(
-      formula + " · tidigare Nej, endast schemabelopp.",
+      formula +
+        " · sparat nej om ökade utgifter och övernattning. Ingår inte i underlaget.",
       first + last,
     );
   }

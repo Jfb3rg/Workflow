@@ -64,6 +64,7 @@ function topBar(queue) {
  ${navItem("go:0", "calendar-days", "Schema", view < 2)}
  ${navItem("inbox", "inbox", "Inkorg", false, count)}
  ${navItem("go:2", "route", "Turer", view === 2, tourSuggestions().length)}
+ ${navItem("go:5", "chart-no-axes-column", "Statistik", view === 5)}
  ${navItem("go:3", "file-text", "Årsunderlag", view === 3)}</nav>
  <div class="tools">${view < 2 ? B("import", "Importera", "upload", "load") : ""}
  ${icon("go:1", "list-filter", "Detaljerad kalender och filter", "plain")}
@@ -252,7 +253,7 @@ function monthAmounts(a) {
     return B("go:3", "Kontrollera årets belopp", "route", "lastEdit");
   return `<div class="monthAmounts">
     <div><small>2.1 · Till jobbet</small><b>${shownAmount(m, false)}</b><small>${m.missingKm ? "Km saknas för " + m.missingKm + " pass" : "Före årsgränsen"}</small></div>
-    <div><small>2.2 · Nattjobb</small><b>${shownAmount(m, true)}</b><small>${m.nights == null ? "Tjänsteresor" : m.nights + " pass 00–06 · schablon"}</small></div>
+    <div><small>2.2 · Nattjobb</small><b>${shownAmount(m, true)}</b><small>${m.nights == null ? "Tjänsteresor" : m.nights + " pass 00–06 · " + (m.estimatedTrips && m.scheduledTrips != null ? "schema " + cash(m.scheduledTrips) : "schablon")}</small></div>
     </div>${locked(selected) ? "" : B("usual", m.missingKm ? "Ange resväg i Mina resor" : "Mina resor", "route", "lastEdit")}`;
 }
 function inboxPanel({ list, checks, ready, done, trips }, report) {

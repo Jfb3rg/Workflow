@@ -1438,3 +1438,22 @@ body {
 .jobKey span {
   overflow-wrap: anywhere;
 }
+@media (max-width: 929px) {
+  .topbar nav {
+    grid-template-columns: 1fr 1fr 1fr 1.12fr 1.37fr;
+  }
+}
+@media (max-width: 389px) {
+  .navItem {
+    font-size: 11px;
+  }
+}
+@media (min-width: 930px) and (max-width: 1120px) {
+  .topbar nav {
+    gap: 13px;
+    margin-left: 1vw;
+  }
+  .navItem .i {
+    display: none;
+  }
+}

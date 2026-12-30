@@ -109,13 +109,19 @@ Markera att du kontrollerat beloppen och villkoren och välj **Spara år**. Om r
 > [!IMPORTANT]
 > Ändringar i själva lagstiftningen eller beräkningsmetoden kan fortfarande kräva en programuppdatering.
 
+## Statistik
+
+Välj **Statistik → Vecka, Månad eller År** och använd pilarna för att byta period. Välj ett jobb eller alla jobb. **Bekräftade** visar godkända arbetspass. **Hela schemat** tar även med obekräftade och kommande pass. Nattpass hör till startdagen. I månadsvyn visas bara den del av varje vecka som ligger i månaden.
+
+**Total passtid** är arbetad tid plus rast. **Betald tid** är en uppskattning av arbetad tid inklusive övertid, med rast och frånvaro borträknade. Övertid räknas en gång. Lönespecifikation och avtal kan ge andra värden. Timbank, komp, sjukfrånvaro, semester och ledigt visas separat för hela perioden.
+
 ## Resor och deklaration
 
 Öppna **Mina resor** i Inkorg eller Årsunderlag. Du kan också ändra samma uppgifter i profilen. WorkFlow räknar automatiskt om godkända pass i öppna år. Du behöver inte importera schemat eller godkänna månaden igen.
 
 **2.1 Till och från jobbet** gäller resan mellan hemmet och arbetsplatsen. Ange kortaste vägen i kilometer enkel väg. En tur och retur räknas en gång per pass även över midnatt. Resvägen används för alla öppna år. Med **Egen bil – beräknad resekostnad** visas en uppskattad kostnad. Välj rätt villkor för tidsvinst eller saknad kollektivtrafik för att ta med beloppet i underlaget. Kontrollera tidsvinsten per skift. För kollektivtrafik anger du kostnaden per pass utan att dubbelräkna biljetter. Månadssumman visas före årsgränsen. Årsgränsen dras en gång i årsberäkningen.
 
-**2.2 Nattjobb med lastbil** räknas automatiskt när ett godkänt pass täcker hela natten 00–06. Passets start och slut används för avresa och återkomst. Inrikes resa och inget traktamente är förvalda. Ingen logi läggs till automatiskt. Ett tidigare Nej till ökade utgifter visas separat i årsunderlaget och PDF-filen. Schablonen är preliminär. Kontrollera avstånd och ökade utgifter före deklaration.
+**2.2 Nattjobb med lastbil** räknas automatiskt när ett godkänt pass täcker hela natten 00–06. Passets start och slut används för avresa och återkomst. Inrikes resa och inget traktamente är förvalda. Ingen logi läggs till automatiskt. Ett sparat nej till den äldre frågan om ökade utgifter och övernattning ligger utanför det preliminära beloppet i appen och PDF-filen. Det är en annan fråga än den om traktamente. Öppna **Årsunderlag → 2.2 → Visa pass med sparat nej** för att se vilka pass det gäller och om svaret finns på passet eller turen. Schemabeloppet inkluderar även de passen. Schablonen är preliminär. Kontrollera avstånd och ökade utgifter före deklaration.
 
 **Undantag** kan du ange på en sparad tur eller under **Ändra resor för passet**. Ett eget val på passet går först, därefter turen och sedan profilen. Vid ändring av ett pass med egna reseuppgifter behöver du kontrollera dem på nytt. Frånvaro som TB, KO och SJ ger inga resebelopp. Pass över årsskiftet, flera pass samma dag, fria måltider och traktamente kan kräva särskild bedömning.
 
@@ -127,7 +133,11 @@ I **Årsunderlag** finns direktlänkar för 2.1 (arbetsresor och skiftarbete) oc
 
 ## Importera schema
 
-**Importera** läser en textbaserad månadskalender från Medvind. Kontrollera perioden, raderna och summeringen i förhandsgranskningen. Endast arbetspass hamnar i listan att bekräfta. Appen lägger bara till valda poster och skriver inte över tidigare pass. Originalfilen sparas inte. Du kan ångra den senaste ändringen under Inställningar medan fliken är öppen.
+Välj **Importera** och markera en eller flera textbaserade PDF-filer för samma jobb, upp till 10 MB per fil. Du kan öppna varje fil i förhandsgranskningen och välja vilka poster som ska sparas. Kontrollera perioderna, raderna och summeringarna. Originalfilerna sparas inte.
+
+Identiska poster tas med en gång. Om tider från olika filer överlappar får du välja vilken version som stämmer. Poster utan val hoppas över. Befintliga pass skrivs aldrig över. Om en fil är oläslig kan du fortsätta med resten. Du kan ångra hela importen i ett steg under Inställningar medan fliken är öppen.
+
+WorkFlow läser PDF-filer från Medvind. Automatisk kalendersynk ingår inte.
 
 - Ett nattpass hör till startdagen. Slutet visas också på nästa dag. Ledig innebär att inget nytt pass börjar den dagen.
 - Bara Ar och ÖT i en importerad tidsrad är arbetstid. Ra är rast. Tb är timbank, Ko är komp och Sj är sjukfrånvaro, oavsett vaktnummer. De tre koderna syns i kalendern, filtren och en separat del av summeringen. De ökar varken arbetstid, övertid, antalet arbetspass eller antalet nattpass. Inget saldo ändras.
@@ -143,7 +153,7 @@ GitHub Actions testar och bygger efter ändringar på main. Avbilden publiceras 
 
 Kör `python3 -m unittest discover -s tests` för schematolkning och installation. Kör `node --test tests/travel.test.js` för resorna. Kör `python3 assemble.py` efter `npm ci` och sedan `python3 tests/overview_browser.py` för att testa översikten i Playwright med Chromium. Det testet använder en simulerad server.
 
-För övriga webbläsarprov används Playwright med Chromium och en separat tom testcontainer som publicerar port 8717 på 127.0.0.1:18717. Kör `python3 tests/smoke.py` mot den tillfälliga containern. Kör även `python3 tests/travel_browser.py` i en egen tom testcontainer med pdftotext installerat på testvärden. Kör `python3 tests/years_browser.py` med pypdf för att kontrollera egna år, PDF-länkar och låsta belopp i ytterligare en tom testcontainer. Kör `python3 tests/backup_browser.py` i en egen tom testcontainer med en skrivbar testmapp på `/backup`. Kör även `python3 tests/jobs_browser.py` i en egen tom testcontainer för jobbfilter, månadsrensning och återställning. Testerna skapar ett tillfälligt lösenord och fiktiva pass.
+För övriga webbläsarprov används Playwright med Chromium och en separat tom testcontainer som publicerar port 8717 på 127.0.0.1:18717. Kör `python3 tests/smoke.py` mot den tillfälliga containern. Kör även `python3 tests/travel_browser.py` i en egen tom testcontainer med pdftotext installerat på testvärden. Kör `python3 tests/years_browser.py` med pypdf för att kontrollera egna år, PDF-länkar och låsta belopp i ytterligare en tom testcontainer. Kör `python3 tests/backup_browser.py` i en egen tom testcontainer med en skrivbar testmapp på `/backup`. Kör även `python3 tests/jobs_browser.py` i en egen tom testcontainer för jobbfilter, månadsrensning och återställning. Använd var sin tom testcontainer för `python3 tests/tours_browser.py` och `python3 tests/multi_browser.py` för att testa turförslag, flerfilsimport, statistik och uppdelningen av 2.2. Testerna skapar ett tillfälligt lösenord och fiktiva pass.
 
 ## Licens
 

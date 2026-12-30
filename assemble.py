@@ -8,6 +8,6 @@ for name in 'ellipsis-vertical inbox image image-off list-filter check-check lay
  icons[name]=path.read_text().split('>\n',1)[1].split('>',1)[1].split('</svg>')[0].strip()
 font=base64.b64encode((p/'@fontsource-variable/inter/files/inter-latin-wght-normal.woff2').read_bytes()).decode()
 licenses='\n'.join((p/n/'LICENSE').read_text() for n in ('lucide-static','@fontsource-variable/inter'))
-out=P('src/page.html').read_text().replace('STYLEHERE',(P('src/style.css').read_text()+'\n'+P('src/schedule.css').read_text()).replace('FONTHERE',font)).replace('JSHERE','const icons='+json.dumps(icons)+';\n'+'\n'.join(P('src', f).read_text() for f in ('jobs.js','tour-review.js','backups.js','rules.js','travel.js','declaration.js','schedule.js','app.js'))).replace('LICENSES',licenses.replace('--','–'))
+out=P('src/page.html').read_text().replace('STYLEHERE',(P('src/style.css').read_text()+'\n'+P('src/schedule.css').read_text()).replace('FONTHERE',font)).replace('JSHERE','const icons='+json.dumps(icons)+';\n'+'\n'.join(P('src', f).read_text() for f in ('jobs.js','statistics.js','import.js','tour-review.js','backups.js','rules.js','travel.js','declaration.js','schedule.js','app.js'))).replace('LICENSES',licenses.replace('--','–'))
 P('dist').mkdir(exist_ok=True)
 P('dist/index.html').write_text(out)

@@ -76,18 +76,19 @@ def create_report(a):
         )
         y -= 8
         line(
-            "2.2   Tjänsteresor     " + money(a.get("scheduledTrips", a["trips"])),
+            "2.2   Tjänsteresor     " + money(a["trips"]),
             14,
             accent,
             True,
         )
         if "scheduledTrips" in a:
             line(
-                "Schablon från schemat. Kontrollera ökade utgifter och avstånd före deklaration."
+                "Kontrollera övernattning, ökade utgifter och avstånd före deklaration."
             )
             if a.get("estimatedTrips"):
                 line(
-                    f"Varav {money(a['estimatedTrips'])} med tidigare Nej. Exklusive de passen {money(a['trips'])}.",
+                    f"Schemabelopp {money(a['scheduledTrips'])}. Utanför underlaget ligger "
+                    f"{money(a['estimatedTrips'])} med tidigare Nej till ökade utgifter och övernattning.",
                     10,
                     muted,
                 )
@@ -128,7 +129,7 @@ def create_report(a):
                 m["name"],
                 f"{h} h {mins:02} min",
                 money(m["gross"]),
-                money(m.get("scheduledTrips", m["trips"])),
+                money(m["trips"]),
                 m["pending"],
             ]
         for x, val in zip([40, 235, 355, 470, 554], cols):
@@ -143,7 +144,7 @@ def create_report(a):
                 )
             if m.get("estimatedTrips"):
                 line(
-                    f"2.2    Varav {money(m['estimatedTrips'])} med tidigare Nej.",
+                    f"2.2    Utanför underlaget {money(m['estimatedTrips'])} med tidigare Nej.",
                     9,
                     muted,
                 )

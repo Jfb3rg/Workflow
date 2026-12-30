@@ -1566,3 +1566,174 @@ textarea {
 #edit .check[hidden] {
   display: none;
 }
+.importFile {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  min-width: 0;
+}
+.importFile summary,
+.importTitle {
+  overflow-wrap: anywhere;
+}
+.importFile summary small {
+  margin-left: 18px;
+  color: var(--muted);
+}
+.importFile[open] > div {
+  margin-top: 14px;
+}
+.statPeriod,
+.statNumbers,
+.statMain,
+.statRow {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+}
+.statPeriod {
+  grid-template-columns: auto 1fr auto;
+  text-align: center;
+}
+.statMain,
+.statNumbers {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.statMain {
+  align-items: stretch;
+}
+.statMain > div {
+  background: var(--ground);
+  border-radius: 14px;
+  padding: clamp(10px, 2vw, 24px);
+}
+.statMain > div + div {
+  background: var(--light);
+  color: var(--accent);
+}
+.statMain b {
+  font-weight: 690;
+  font-size: clamp(18px, 3vw, 34px);
+  letter-spacing: -0.03em;
+}
+.statNumbers b {
+  font-size: 18px;
+}
+.statRow {
+  grid-template-columns: 105px 1fr 115px 115px;
+  padding: 10px 0;
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.statRow b {
+  text-align: right;
+  font-weight: 600;
+}
+.statRow:last-child {
+  border-bottom: 0;
+}
+.statHead {
+  color: var(--muted);
+  font-size: 13px;
+}
+.statTrack {
+  display: flex;
+  background: var(--ground);
+  height: 12px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.statTrack i,
+.statKey::before {
+  background: var(--accent);
+}
+.statTrack i + i,
+.statKey span:before {
+  background: #ed9d43;
+}
+.statKey::before,
+.statKey span:before {
+  display: inline-block;
+  content: "";
+  height: 9px;
+  width: 9px;
+  margin-right: 5px;
+  border-radius: 3px;
+}
+.statKey span {
+  margin-left: 10px;
+}
+@media (min-width: 680px) {
+  .statNumbers {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .statRow {
+    grid-template-columns: 1fr auto auto;
+    gap: 6px 12px;
+    font-size: 13px;
+  }
+  .statRow b {
+    min-width: 76px;
+  }
+  .statTrack {
+    grid-column: 1/-1;
+    grid-row: 2;
+    height: 7px;
+  }
+  .statHead span + span {
+    display: none;
+  }
+  .statMain {
+    gap: 6px;
+  }
+  .statMain b {
+    font-size: clamp(15px, 4.4vw, 20px);
+  }
+  .statMain small {
+    font-size: 12px;
+    min-height: 36px;
+  }
+  .statPeriod h2 {
+    font-size: 16px;
+  }
+}
+.excludedNights {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.excludedNights summary {
+  font-weight: 620;
+  font-size: 14px;
+  color: var(--accent);
+  margin-top: 8px;
+  cursor: pointer;
+}
+.excludedNights details > * + * {
+  margin-top: 10px;
+}
+.excludedNights .link {
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+#unresolved {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--warn);
+}
+.stats .switch {
+  justify-content: center;
+}
+@media (max-width: 530px) {
+  .stats .switch {
+    width: 100%;
+  }
+  .stats .switch button {
+    flex: 1;
+  }
+}

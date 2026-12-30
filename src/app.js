@@ -211,6 +211,7 @@ const nav = [
   "Turer & koder",
   "Årsunderlag",
   "Inställningar",
+  "Statistik",
 ];
 const notify = (t) => {
   clearTimeout(toastTimer);
@@ -278,9 +279,9 @@ function render() {
     return;
   }
   app.innerHTML = `<div class="container">
-  <header class="between pagehead"><div><h1>${nav[view]}</h1><p class="sub">${["", "Schema och arbetstid", "Sparade turer och schemakoder", "Underlag för inkomstår " + year, "Profil och appinställningar"][view]}</p></div>
-  ${view === 1 ? B("new", "Nytt pass", "plus", "btn primary") : ""}</header>
-  ${[null, calendar, registry, declaration, prefs][view]()}</div>`;
+  <header class="between pagehead"><div><h1>${nav[view]}</h1><p class="sub">${["", "Schema och arbetstid", "Sparade turer och schemakoder", "Underlag för inkomstår " + year, "Profil och appinställningar", "Arbetstid, rast och övertid"][view]}</p></div>
+  ${view === 1 ? B("new", "Nytt pass", "plus", "btn primary") : view === 5 ? B("statMove:0", "I dag", "calendar-days", "link") : ""}</header>
+  ${[null, calendar, registry, declaration, prefs, statistics][view]()}</div>`;
   if (view === 4) {
     refreshBackups();
     filterTravelFields($('[data-form="profile"]'));
@@ -331,7 +332,7 @@ function refreshShift() {
 }
 function yearOverview(report) {
   const available = report.net != null;
-  const trips = report.scheduledTrips ?? report.trips;
+  const trips = report.trips;
   const total = available ? cash(moneyRound(report.net + trips)) : "–";
   const detail = report.missing
     ? "Låst årsunderlag saknas"
@@ -356,7 +357,7 @@ function yearOverview(report) {
     <div class="summary">
       <div class="between"><span>Preliminärt underlag${multiJob() ? " · Alla jobb" : ""}</span>${B("year", year + I("chevron-down"), "", "year")}</div>
       ${B("go:3", `<strong>${total}</strong>${I("arrow-up-right")}<span>${detail}</span>`, "", "amount", 'aria-label="Öppna deklarationen, preliminärt underlag ' + total + ". " + detail + '"')}
-      ${available ? `<div class="split"><div>2.1 Arbetsresor<b>${cash(Number(report.net))}</b><small>${cash(report.gross)} före årsgränsen</small></div><div>2.2 Tjänsteresor<b>${cash(Number(trips))}</b>${report.estimatedTrips ? "<small>" + (report.scheduledTrips == null ? "+ " + cash(report.estimatedTrips) + " uppskattat" : "Varav " + cash(report.estimatedTrips) + " endast i schemat") + "</small>" : ""}</div></div>` : B("go:3", "Visa underlag", "file-text", "link")}
+      ${available ? `<div class="split"><div>2.1 Arbetsresor<b>${cash(Number(report.net))}</b><small>${cash(report.gross)} före årsgränsen</small></div><div>2.2 Tjänsteresor<b>${cash(Number(trips))}</b>${report.estimatedTrips ? "<small>" + (report.scheduledTrips == null ? "+ " + cash(report.estimatedTrips) + " uppskattat" : cash(report.estimatedTrips) + " utanför underlaget") + "</small>" : ""}</div></div>` : B("go:3", "Visa underlag", "file-text", "link")}
     </div>
     ${
       report.missing
@@ -370,7 +371,12 @@ const weekStart = (s) => add(s, -dow(s)),
   weekNo = (s) => {
     let thu = date(add(weekStart(s), 3));
     return (
-      1 + Math.floor((thu - Date.UTC(thu.getFullYear(), 0, 1)) / 604800000)
+      1 +
+      Math.floor(
+        (Date.UTC(thu.getFullYear(), thu.getMonth(), thu.getDate()) -
+          Date.UTC(thu.getFullYear(), 0, 1)) /
+          604800000,
+      )
     );
   };
 const listDates = (a, b) => {
@@ -1056,14 +1062,6 @@ function leaveDetail(p) {
         " · Ej arbetstid</small>"
     : "";
 }
-function importCard(p, i) {
-  const extra = leaveDetail(p);
-  const sub = p.freeDay
-    ? ""
-    : `<small>${times(p)}${off(p) ? "" : " · " + hrs(dur(p)) + " arbete · " + breakMinutes(p) + " min rast"}${overtime(p) ? " · " + overtime(p) + " min övertid" : ""}</small>`;
-  return `<article class="import-card"><label class="flex check"><input type="checkbox" name="p${i}" ${p.ok ? "checked" : "disabled"}><span class="grow">${esc(p.d)} · ${name(p)}${sub}${p.reason ? '<small class="review">' + esc(p.reason) + "</small>" : ""}${extra}</span></label>${sourceLines(p)}</article>`;
-}
-let importRows = [];
 modal.addEventListener("close", () => {
   if (!modal.open) {
     importRows = [];
@@ -1071,121 +1069,6 @@ modal.addEventListener("close", () => {
     modal.replaceChildren();
   }
 });
-function preview(id) {
-  const suffix = multiJob() ? " · " + esc(jobName(id)) : "";
-  importRows = [];
-  show(
-    "Importera schema" + suffix,
-    `<p>Välj ett månadsschema från Medvind eller en PDF med en rad per pass.</p><div class="info green">Du granskar schemat innan något läggs till. Originalfilen sparas inte.</div><input type="file" id="file" accept="application/pdf"><div id="progress" role="status"></div>`,
-  );
-  $("#file").onchange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const status = $("#progress");
-    status.textContent = "Läser schema …";
-    const revisionAtStart = revision;
-    e.target.disabled = true;
-    try {
-      const r = await fetch("/api/pdf", { method: "POST", body: file });
-      const report = await r.json().catch(() => ({}));
-      if (!status.isConnected || !modal.open || revisionAtStart !== revision)
-        return;
-      if (!r.ok)
-        throw Error(
-          r.status === 413
-            ? "Välj en PDF under 10 MB."
-            : report.error || "Kunde inte läsa PDF-filen.",
-        );
-      const { rows, skipped, ignored } = report;
-      const calendar = report.format === "Medvind";
-      importRows = rows.map((p) => {
-        const tour = importedTour(id, p);
-        const v = {
-          ...p,
-          jobId: id,
-          vakt: p.num,
-          t: tour?.id ?? -1,
-          code: p.code || "AR",
-          done: !!p.freeDay,
-          rest: p.rest ?? tour?.rest ?? 0,
-          ...(p.rest == null ? { restFromTour: true } : {}),
-          comment: "",
-        };
-        const validRow =
-          iso(date(v.d)) === v.d &&
-          valid(v.start) &&
-          valid(v.end) &&
-          (off(v) || dur(v) > 0);
-        const old = db.passes.find((x) => overlap(v, [x]));
-        v.reason = !validRow
-          ? "Ogiltig tidsrad"
-          : locked(v.d)
-            ? "Låst år"
-            : !old
-              ? ""
-              : old.d === v.d &&
-                  old.start === v.start &&
-                  old.end === v.end &&
-                  old.code === v.code &&
-                  (old.rest === v.rest ||
-                    (old.restFromTour && v.restFromTour)) &&
-                  number(old) === number(v) &&
-                  JSON.stringify(old.blocks) === JSON.stringify(v.blocks)
-                ? "Finns redan"
-                : "Överlappar en sparad post. Granska i kalendern.";
-        v.ok = !v.reason;
-        return v;
-      });
-      const warnings = ignored
-        ? `<details class="info gold" ${calendar ? "open" : ""}><summary>${ignored} ${calendar ? "dagar att granska" : "andra textrader"}</summary>${skipped.map((x) => '<p class="sub">' + esc(x) + "</p>").join("")}</details>`
-        : "";
-      const intro = calendar
-        ? `<b>Medvind · ${esc(report.period.join(" – "))}</b>${summaryBox(importRows, report)}`
-        : '<div class="info green">' +
-          rows.length +
-          " tolkade rader. Om rast saknas används turens rast eller 0 min.</div>";
-      const existing = importRows.filter((p) => !p.ok).length;
-      show(
-        "Granska tolkningen" + suffix,
-        intro +
-          warnings +
-          (existing
-            ? '<div class="info gold">' +
-              existing +
-              " poster kan inte läggas till. Befintliga pass skrivs inte över.</div>"
-            : "") +
-          (!rows.length
-            ? "<p>Inga pass kunde läsas. Kontrollera PDF-formatet.</p>"
-            : "") +
-          form("import", importRows.map(importCard).join("")),
-        B("import", "Välj annan fil") + submit("Importera"),
-      );
-      recount();
-    } catch (err) {
-      status.textContent = err.message;
-      e.target.disabled = false;
-      e.target.value = "";
-    }
-  };
-}
-function recount() {
-  const a = importRows.filter(
-    (p, i) => modal.querySelector("[name=p" + i + "]")?.checked,
-  );
-  const b = modal.querySelector('[form="edit"]');
-  b.disabled = !a.length;
-  const active = a.filter((p) => !isLeave(p));
-  b.textContent = a.length
-    ? !active.length
-      ? "Importera lediga dagar"
-      : "Importera " +
-        active.length +
-        " " +
-        (active.some((p) => off(p)) ? "poster" : "pass") +
-        " · " +
-        hrs(sum(a, dur))
-    : "Inga valda poster";
-}
 const ask = (t, sub, a, b) =>
   show(
     t,
@@ -1295,6 +1178,14 @@ document.addEventListener("click", async (e) => {
         db.locked = db.locked.filter((y) => y !== year);
         if (db.reports) delete db.reports[year];
       });
+    case "statMode":
+      statMode = n;
+      break;
+    case "statConfirmed":
+      statConfirmed = !!n;
+      break;
+    case "statMove":
+      return moveStats(n);
     case "go":
       if (n === 0 && view === 0) scheduleWeek = false;
       if (n === 2) tab = 0;
@@ -1466,6 +1357,17 @@ document.addEventListener("click", async (e) => {
         B("go:1", "Öppna kalendern", "calendar-days", "btn primary"),
       );
     }
+    case "sourceTour":
+      tab = 0;
+      if (
+        !db.tours.some((t) => t.id === n) ||
+        db.passes.some((x) => x.t === n && locked(x.d))
+      )
+        return notify("Turen används i ett låst år.");
+      editReg(s);
+      $("#edit .tour-travel").open = true;
+      $("#edit [name=extra]")?.focus();
+      return;
     case "editreg":
     case "dup":
       if (
@@ -1531,7 +1433,7 @@ document.addEventListener("input", (e) => {
   if (t.form?.dataset.form === "travel") previewTravel();
   if (t.type === "search") $("#results").innerHTML = registryRows(t.value);
   if (t.form?.dataset.form === "pass") calc();
-  if (t.form?.dataset.form === "import") recount();
+  if (t.form?.dataset.form === "import") recount(t);
 });
 document.addEventListener("change", (e) => {
   let t = e.target;
@@ -1656,15 +1558,17 @@ document.addEventListener("submit", (e) => {
     if (a.some((p) => locked(p.d))) return fail("Året är låst.");
     if (a.some((p, i) => overlap(p, [...db.passes, ...a.slice(0, i)])))
       return fail("Två pass överlappar. Avmarkera ett av dem.");
-    selected = a[0].d;
+    selected = sort(a)[0].d;
     year = +selected.slice(0, 4);
     view = 0;
     scheduleWeek = false;
     filter = mode = 0;
-    return update("Schemat har lagts till i kalendern.", () =>
-      a.forEach(({ ok, reason, num, ...p }) =>
-        db.passes.push({ ...p, id: nextId(db.passes) }),
-      ),
+    return update(
+      "Schemat har lagts till i kalendern. " + missedConflicts(a),
+      () =>
+        a.forEach(({ ok, reason, num, ...p }) =>
+          db.passes.push({ ...p, id: nextId(db.passes) }),
+        ),
     );
   }
   if (type === "pass" || (type === "reg" && !tab)) {
