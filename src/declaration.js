@@ -173,15 +173,7 @@ function filterTravelFields(f) {
     el.style.display = noTrip ? "none" : "";
 }
 function matchedTour(p) {
-  return (
-    tour(p) ||
-    jobTours(jobId(p)).find(
-      (t) =>
-        p.vakt &&
-        t.num === p.vakt &&
-        (t.days === "Alla dagar" || t.days === cap(ds[dow(p.d)])),
-    )
-  );
+  return tour(p) || tourForDate(jobId(p), p.vakt, p.d);
 }
 const commuteKeys = ["legs", "method", "km", "saved", "fare"];
 function withCommute(values, defaults) {

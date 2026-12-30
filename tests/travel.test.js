@@ -382,3 +382,22 @@ test("Gemensamt årsunderlag har en gräns och jobbets egna resor och turer", ()
   });
   assert.equal(report().pending, 2);
 });
+
+test("Turens reseval följer startdagen för nattpass och äldre veckodagsval", () => {
+  const t = {
+    id: 1,
+    num: "001",
+    days: ["Fredag", "Söndag"],
+    travel: { service: "no" },
+  };
+  init(2026, { tours: [t] });
+  const service = (d) => draft({ ...p, vakt: "001", d }).service;
+  assert.equal(service("2026-03-06"), "no");
+  assert.equal(service("2026-03-07"), "yes");
+  assert.equal(service("2026-03-08"), "no");
+  t.days = "Söndag";
+  assert.equal(service("2026-03-06"), "yes");
+  assert.equal(service("2026-03-08"), "no");
+  t.days = "Alla dagar";
+  assert.equal(service("2026-03-07"), "no");
+});

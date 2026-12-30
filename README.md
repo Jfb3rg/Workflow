@@ -70,6 +70,8 @@ Välj **Nytt jobb** högst upp. Ditt befintliga schema, dina turer och din resv�
 
 Välj **Alla jobb** eller ett jobb i menyn. Filtret gäller schema, inkorg, turer och månadsbelopp. I den gemensamma vyn får du välja jobb vid import och när du skapar ett pass. **Årsunderlag** och PDF omfattar alla jobb. Årsgränsen för 2.1 dras en gång. Resor beräknas från hemmet för respektive jobb. Ange arbetsgivare i båda profilerna om arbetsgivaren är densamma. Kontrollera de faktiska enkelresorna om du kör direkt mellan två jobb.
 
+Under **Turer → Ny tur** eller **Ändra tur** kan du markera flera veckodagar, till exempel fredag och söndag. Tryck på en markerad dag för att ta bort den. **Alla dagar** återställer valet. När schemat importeras matchas turen mot jobb, vaktnummer och passets startdag. Avvikande dagar visas i inkorgen.
+
 ## Rensa en månad
 
 Öppna **⋮** intill månaden och välj **Rensa månad**. I vyn Alla jobb väljer du ett jobb. Kontrollera jobb, månad och antal poster innan du bekräftar. Då tas schemaposter och tillhörande resor bort för valt jobb. Ett nattpass hör till månaden då det börjar. Turer, inställningar, andra jobb och övriga månader finns kvar.

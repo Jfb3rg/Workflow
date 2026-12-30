@@ -1507,3 +1507,43 @@ textarea {
 #backups > .flex > .btn {
   flex: 1 1 auto;
 }
+
+.tourDays {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.tourDays legend {
+  padding: 0;
+  font-size: 14px;
+  font-weight: 580;
+  margin-bottom: 6px;
+}
+.tourDays > div {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: 2fr repeat(7, minmax(0, 1fr));
+}
+.tourDays button {
+  text-align: center;
+  min-height: 42px;
+  border: 1px solid var(--line);
+  background: var(--ground);
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 580;
+}
+.tourDays button[aria-pressed="true"] {
+  color: var(--on);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+@media (max-width: 530px) {
+  .tourDays > div {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .tourDays button {
+    min-height: 44px;
+  }
+}

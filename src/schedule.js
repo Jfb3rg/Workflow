@@ -4,7 +4,7 @@ let compactBanner = false,
   scheduleWeek = false;
 
 function checkPass(p) {
-  const t = matchedTour(p);
+  const t = tour(p) || tourByNumber(jobId(p), p.vakt);
   if (p.previousTravel || p.corrected) return "Ändrat pass";
   if (sourceActive(p) && p.blocks.some((b) => absenceCodes.includes(b.code)))
     return "Pass med frånvaro";
@@ -12,8 +12,7 @@ function checkPass(p) {
   if (shiftEnd(p).slice(0, 4) !== p.d.slice(0, 4))
     return "Pass över årsskiftet";
   if (t) {
-    if (t.days && t.days !== "Alla dagar" && t.days !== cap(ds[dow(p.d)]))
-      return "Annan veckodag";
+    if (!runsOn(t, p.d)) return "Annan veckodag";
     if (t.start !== p.start) return "Ändrad starttid";
     if (t.end !== p.end) return "Ändrad sluttid";
     if (t.rest !== breakMinutes(p)) return "Ändrad rast";

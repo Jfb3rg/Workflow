@@ -57,6 +57,59 @@ const pad = (n) => String(n).padStart(2, "0"),
   fmt = (s) => cap(ds[dow(s)]) + " " + day(s) + " " + ms[mon(s)],
   ym = (s) => s.slice(0, 7),
   cash = (n) => n.toLocaleString("sv-SE") + " kr";
+const weekdays = ds.map(cap);
+const everyDay = "Alla dagar";
+
+// Tidigare turer har en enda veckodag eller "Alla dagar" som text.
+function tourDays(t) {
+  if (!t.days || t.days === everyDay) return weekdays;
+  return Array.isArray(t.days) ? t.days : [t.days];
+}
+function runsOn(t, date) {
+  return tourDays(t).includes(weekdays[dow(date)]);
+}
+function tourByNumber(job, num) {
+  return num ? jobTours(job).find((t) => t.num === num) : undefined;
+}
+function tourForDate(job, num, date) {
+  const t = tourByNumber(job, num);
+  return t && runsOn(t, date) ? t : undefined;
+}
+function updateTourDays(old, next) {
+  if (old.num !== next.num) return;
+  for (const p of db.passes) {
+    if (
+      p.vakt !== old.num ||
+      jobId(p) !== jobId(old) ||
+      tour(p) ||
+      locked(p.d) ||
+      off(p) ||
+      runsOn(old, p.d) === runsOn(next, p.d)
+    )
+      continue;
+    // Behåll reseunderlaget om ett godkänt pass saknar en fast turkoppling.
+    if (p.done) {
+      if (!p.previousTravel && !p.travel) p.travel = travelDraft(p);
+    } else if (
+      runsOn(next, p.d) &&
+      p.restFromTour &&
+      !p.corrected &&
+      dur({ ...p, rest: next.rest }) > 0
+    ) {
+      // En uttrycklig rast från schemat eller en egen ändring har företräde.
+      p.rest = next.rest;
+      p.t = old.id;
+    }
+  }
+}
+function tourDaysLabel(t) {
+  const days = tourDays(t);
+  return days.length === 7
+    ? everyDay
+    : days.length <= 2
+      ? days.join(", ")
+      : days.map((d) => d.slice(0, 3)).join(", ");
+}
 let now = stockholmNow(),
   today = now.slice(0, 10);
 const shiftEnd = (p) => (p.end < p.start ? add(p.d, 1) : p.d) + "T" + p.end,
@@ -485,7 +538,7 @@ function registryRows(q) {
       )
       .map(
         (t) =>
-          `<div class="row"><button class="grow flex" data-a="editreg:${t.id}"><span class="tile">${I(tab ? "bookmark" : "route")}</span><span class="grow"><b>${esc(t.name + (!tab && !jobFilter ? jobSuffix(t) : ""))}</b><small>${esc(t.num)}${tab ? "" : " · " + esc(t.days)}</small></span></button>${tab ? "" : '<span class="stamp desktop">' + times(t) + "</span>"}${icon("dup:" + t.id, "copy", "Duplicera", "small plain desktop")}${icon("editreg:" + t.id, "pencil", "Ändra", "small")}</div>`,
+          `<div class="row"><button class="grow flex" data-a="editreg:${t.id}"><span class="tile">${I(tab ? "bookmark" : "route")}</span><span class="grow"><b>${esc(t.name + (!tab && !jobFilter ? jobSuffix(t) : ""))}</b><small>${esc(t.num)}${tab ? "" : " · " + esc(tourDaysLabel(t))}</small></span></button>${tab ? "" : '<span class="stamp desktop">' + times(t) + "</span>"}${icon("dup:" + t.id, "copy", "Duplicera", "small plain desktop")}${icon("editreg:" + t.id, "pencil", "Ändra", "small")}</div>`,
       )
       .join("") || '<p class="empty">Inga träffar.</p>'
   );
@@ -571,11 +624,11 @@ const form = (kind, body, id = "") =>
   '<small class="danger" id="err" role="alert"></small></form>';
 function showPass(p) {
   const l = locked(p.d),
-    t = matchedTour(p),
-    warning = pending(p) && checkPass(p);
+    warning = pending(p) && checkPass(p),
+    t = warning && (tour(p) || tourByNumber(jobId(p), p.vakt));
   show(
     name(p),
-    `${warning ? '<div class="info gold">' + esc(warning) + (t ? " · Sparad tur " + esc(times(t)) + " · " + esc(t.rest) + " min rast" : "") + "</div>" : ""}<div class="between wrap"><b>${fmt(p.d)} ${p.d.slice(0, 4)}</b>${status(p)}</div><div class="info green stack"><h2>${times(p)}</h2><div>${p.freeDay ? "Inget nytt pass börjar den här dagen." : bankLeave(p) ? (p.vakt || tour(p) ? "Vakt " + number(p) : "") : off(p) ? "Frånvaro · " + number(p) : hrs(dur(p)) + " arbete · " + breakMinutes(p) + " min rast · Vakt " + number(p)}</div>${timed(p) && p.end < p.start ? '<div class="flex">' + I("moon") + "Slutar " + fmt(add(p.d, 1)).toLowerCase() + "</div>" : ""}</div>
+    `${warning ? '<div class="info gold">' + esc(warning) + (t ? " · Sparad tur " + esc(tourDaysLabel(t)) + " · " + esc(times(t)) + " · " + esc(t.rest) + " min rast" : "") + "</div>" : ""}<div class="between wrap"><b>${fmt(p.d)} ${p.d.slice(0, 4)}</b>${status(p)}</div><div class="info green stack"><h2>${times(p)}</h2><div>${p.freeDay ? "Inget nytt pass börjar den här dagen." : bankLeave(p) ? (p.vakt || tour(p) ? "Vakt " + number(p) : "") : off(p) ? "Frånvaro · " + number(p) : hrs(dur(p)) + " arbete · " + breakMinutes(p) + " min rast · Vakt " + number(p)}</div>${timed(p) && p.end < p.start ? '<div class="flex">' + I("moon") + "Slutar " + fmt(add(p.d, 1)).toLowerCase() + "</div>" : ""}</div>
  ${leaveDetail(p)}${sourceLines(p)}${overtime(p) ? tag("Övertid " + overtime(p) + " min", "blue") : ""}${p.comment ? "<div>" + esc(p.comment) + "</div>" : ""}${!off(p) && !l ? B("trip:" + p.id, "Ändra resor för passet", "route", "link") : ""}${l ? "<p>Året är låst.</p>" : ""}`,
     l
       ? ""
@@ -711,11 +764,49 @@ function calc() {
       ? hrs(dur(p)) + " arbete" + (p.end < p.start ? " · Slutar nästa dag" : "")
       : "Ange tider i formatet 22:00.";
 }
+function weekdayPicker(t) {
+  const selected = tourDays(t);
+  const all = selected.length === weekdays.length;
+  return `<fieldset class="tourDays"><legend>Veckodagar</legend>
+    <div>${[everyDay, ...weekdays]
+      .map((day, i) =>
+        B(
+          "tourDay:" + i,
+          i ? day.slice(0, 3) : day,
+          "",
+          "",
+          'aria-label="' +
+            day +
+            '" aria-pressed="' +
+            (i ? !all && selected.includes(day) : all) +
+            '"',
+        ),
+      )
+      .join("")}</div><small class="danger" role="alert"></small></fieldset>`;
+}
+function pickWeekday(button) {
+  const field = button.closest(".tourDays");
+  field.querySelector("[role=alert]").textContent = "";
+  const buttons = field.querySelectorAll("button");
+  const isAll = button === buttons[0];
+  const pressed = button.getAttribute("aria-pressed") === "true";
+  if (isAll) for (const b of buttons) b.setAttribute("aria-pressed", "false");
+  else buttons[0].setAttribute("aria-pressed", "false");
+  button.setAttribute("aria-pressed", String(isAll || !pressed));
+}
+function selectedWeekdays(form) {
+  const [all, ...days] = form.querySelectorAll(".tourDays button");
+  const pressed = (b) => b.getAttribute("aria-pressed") === "true";
+  const picked = weekdays.filter((_, i) => pressed(days[i]));
+  if (pressed(all) || picked.length === weekdays.length) return everyDay;
+  if (picked.length === 1) return picked[0];
+  return picked.length ? picked : null;
+}
 function editReg(id, copy, targetJob) {
   const t = register().find((x) => x.id == id) || {
       name: "",
       num: "",
-      days: "Alla dagar",
+      days: everyDay,
       start: "08:00",
       end: "16:30",
       rest: 30,
@@ -751,12 +842,7 @@ function editReg(id, copy, targetJob) {
         ) +
         (tab
           ? ""
-          : select(
-              "days",
-              "Veckodag",
-              ["Alla dagar", ...ds.map(cap)].map((x) => [x, x]),
-              t.days,
-            ) +
+          : weekdayPicker(t) +
             clockFields(t) +
             '<details class="tour-travel"><summary>Resor och avstånd · 2.1 och 2.2</summary>' +
             travelFields(tourDefaults(t, owner), false) +
@@ -965,11 +1051,7 @@ function preview(id) {
       const { rows, skipped, ignored } = report;
       const calendar = report.format === "Medvind";
       importRows = rows.map((p) => {
-        const tour = jobTours(id).find(
-          (x) =>
-            x.num === p.num &&
-            (x.days === "Alla dagar" || x.days === cap(ds[dow(p.d)])),
-        );
+        const tour = tourForDate(id, p.num, p.d);
         const v = {
           ...p,
           jobId: id,
@@ -978,6 +1060,7 @@ function preview(id) {
           code: p.code || "AR",
           done: !!p.freeDay,
           rest: p.rest ?? tour?.rest ?? 0,
+          ...(p.rest == null ? { restFromTour: true } : {}),
           comment: "",
         };
         const validRow =
@@ -996,7 +1079,8 @@ function preview(id) {
                   old.start === v.start &&
                   old.end === v.end &&
                   old.code === v.code &&
-                  old.rest === v.rest &&
+                  (old.rest === v.rest ||
+                    (old.restFromTour && v.restFromTour)) &&
                   number(old) === number(v) &&
                   JSON.stringify(old.blocks) === JSON.stringify(v.blocks)
                 ? "Finns redan"
@@ -1096,6 +1180,8 @@ document.addEventListener("click", async (e) => {
   if (dashboardAction(action, s, n)) return;
   if (action.startsWith("backup-")) return handleBackup(action, n);
   switch (action) {
+    case "tourDay":
+      return pickWeekday(target);
     case "newJob":
       return addJob();
     case "jobTask": {
@@ -1558,6 +1644,13 @@ document.addEventListener("submit", (e) => {
     )
       return fail("Numret eller koden används redan.");
     if (!tab) {
+      v.days = selectedWeekdays(f);
+      if (!v.days) {
+        f.querySelector(".tourDays [role=alert]").textContent =
+          "Välj minst en veckodag eller Alla dagar.";
+        f.querySelector(".tourDays button").focus();
+        return;
+      }
       v.travel = {};
       const original = register().find((x) => x.id == id)?.travel ?? {};
       const defaults = tourDefaults(null, v.jobId);
@@ -1569,14 +1662,12 @@ document.addEventListener("submit", (e) => {
       }
       if (!f.dataset.travelChanged) delete v.travel;
     }
-    return update("Registret har sparats.", () =>
-      id === ""
-        ? register().push({ ...v, id: nextId(register()) })
-        : Object.assign(
-            register().find((x) => x.id == id),
-            v,
-          ),
-    );
+    return update("Registret har sparats.", () => {
+      if (id === "") return register().push({ ...v, id: nextId(register()) });
+      const entry = register().find((x) => x.id == id);
+      if (!tab) updateTourDays(entry, v);
+      Object.assign(entry, v);
+    });
   }
   if (type === "pass") {
     delete v.picker;
@@ -1599,6 +1690,7 @@ document.addEventListener("submit", (e) => {
         (k) => v[k] !== original[k],
       )
     ) {
+      v.restFromTour = false;
       v.previousTravel =
         v.t === original.t
           ? (original.travel ?? original.previousTravel ?? null)

@@ -14,6 +14,10 @@ with sync_playwright() as pw:
     page.set_default_timeout(4000)
     page.set_content("<p>2026-01-06 000001 19:00-07:00 30</p>")
     pdf = page.pdf()
+    page.set_content(
+        "".join(f"<p>2026-03-{d} 000001 19:00-07:00</p>" for d in ("06", "07", "08"))
+    )
+    week_pdf = page.pdf()
     page.goto("http://127.0.0.1:18717")
     if page.url.endswith("/login"):
         password = secrets.token_urlsafe(24)
@@ -152,6 +156,92 @@ with sync_playwright() as pw:
     assert page.evaluate(
         "db.passes.length===5 && find(4).done && find(5).jobId===2 && db.tours.length===2"
     )
+    # Samma vaktnummer hos båda jobben. Passet börjar på vald veckodag.
+    choose(2)
+    click("go:2")
+    click("editreg:2")
+
+    def pressed():
+        return page.locator(".tourDays [aria-pressed=true]").evaluate_all(
+            "buttons => buttons.map(b => b.getAttribute('aria-label'))"
+        )
+
+    assert pressed() == ["Alla dagar"]
+    click("tourDay:7")
+    save()
+    assert page.evaluate("db.tours[1].days==='Söndag'")
+    click("editreg:2")
+    assert pressed() == ["Söndag"]
+    click("tourDay:7")
+    page.click('button[form="edit"]')
+    assert "veckodag" in page.inner_text(".tourDays [role=alert]")
+    click("tourDay:7")
+    click("tourDay:5")
+    save()
+    assert "Fredag, Söndag" in page.inner_text("#results")
+    page.reload()
+    page.wait_for_selector(".hero")
+    choose(2)
+    click("go:2")
+    click("editreg:2")
+    assert pressed() == ["Fredag", "Söndag"]
+    for width in [320, 540, 1280]:
+        page.set_viewport_size({"width": width, "height": 800})
+        assert page.locator(".inside").evaluate("el=>el.scrollWidth<=el.clientWidth")
+    click("close")
+    click("go:0")
+
+    def week_preview():
+        click("import")
+        page.set_input_files(
+            "#file",
+            {"name": "vecka.pdf", "mimeType": "application/pdf", "buffer": week_pdf},
+        )
+        page.wait_for_selector("#edit")
+
+    week_preview()
+    assert page.locator("#edit input:checked").count() == 3
+    save()
+    assert page.evaluate("monthQueue().list.map(p=>p.t)") == [2, -1, 2]
+    assert page.evaluate("monthQueue().ready.map(p=>p.d)") == [
+        "2026-03-06",
+        "2026-03-08",
+    ]
+    assert "Annan veckodag" in page.inner_text(".needs")
+    page.locator(".needs button").first.click()
+    assert "Fredag, Söndag" in page.inner_text("dialog")
+    click("close")
+    click("go:2")
+    click("editreg:2")
+    click("tourDay:0")
+    assert pressed() == ["Alla dagar"]
+    save()
+    click("go:0")
+    assert page.evaluate("monthQueue().ready.map(p=>p.rest)") == [30, 30, 30]
+    week_preview()
+    assert page.inner_text("#edit").count("Finns redan") == 3
+    click("close")
+    # Äldre pass utan fast turkoppling. Bevara godkända resor och uttrycklig rast.
+    page.evaluate(
+        """() => {
+      db.tours[1].travel = {service:"no"};
+      const base = {jobId:2,t:-1,vakt:"000001",code:"AR",start:"19:00",end:"07:00",rest:0};
+      db.passes.push({...base, id:9, d:"2026-03-14",done:true},
+                     {...base, id:10, d:"2026-03-21",done:false});
+    }"""
+    )
+    assert page.evaluate("travelDraft(find(9)).service") == "no"
+    click("go:2")
+    click("editreg:2")
+    click("tourDay:5")
+    save()
+    assert page.evaluate("travelDraft(find(9)).service") == "no"
+    assert page.evaluate("checkPass(find(10))") == "Annan veckodag"
+    click("editreg:2")
+    click("tourDay:6")
+    save()
+    assert page.evaluate("checkPass(find(10))") == "Ändrad rast"
+    assert page.evaluate("find(10).rest") == 0
     assert not errors, errors
     browser.close()
     print(
