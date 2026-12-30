@@ -22,7 +22,9 @@ function checkPass(p) {
   return "";
 }
 function monthQueue() {
-  const list = inYear().filter((p) => ym(p.d) === ym(selected) && !off(p));
+  const list = inYear()
+    .filter(visibleJob)
+    .filter((p) => ym(p.d) === ym(selected) && !off(p));
   const done = list.filter((p) => p.done),
     ready = [],
     checks = [],
@@ -49,7 +51,7 @@ function topBar(queue) {
       "navItem",
       current ? 'aria-current="page"' : "",
     );
-  const cnt = db.passes.filter(pending).length;
+  const cnt = visiblePasses().filter(pending).length;
   const count = queue ? queue.checks.length + queue.trips.length : 0;
   const alerts = icon(
     "alerts",
@@ -72,7 +74,7 @@ function topBar(queue) {
 
 function nextShift() {
   const p = sort(
-    db.passes.filter((p) => !off(p) && !p.done && shiftEnd(p) > now),
+    visiblePasses().filter((p) => !off(p) && !p.done && shiftEnd(p) > now),
   )[0];
   const ongoing = p && p.d + "T" + p.start <= now;
   const when =
@@ -92,10 +94,12 @@ function nextShift() {
      ? `
  <span>${I(night(p) ? "moon" : "sun")} ${ongoing ? "Pågående pass" : "Nästa pass"} · ${when}</span>
  <strong>${name(p)}</strong><b>${esc(p.start)}–${esc(p.end)}${p.end < p.start ? " <sup>+1</sup>" : ""}</b>`
-     : `<span>${I("calendar-days")} ${fmt(today)}</span><strong>${db.passes.length ? "Inga kommande pass" : "Ditt schema"}</strong><b>${I("plus")} Lägg till pass</b>`,
+     : `<span>${I("calendar-days")} ${fmt(today)}</span><strong>${visiblePasses().length ? "Inga kommande pass" : "Ditt schema"}</strong><b>${I("plus")} Lägg till pass</b>`,
    "",
    "nextInfo" +
-     ((p ? category(p).length > 15 : db.passes.length > 0) ? " longName" : ""),
+     ((p ? category(p).length > 15 : visiblePasses().length > 0)
+       ? " longName"
+       : ""),
  )}
  ${B("banner", "<span>" + action + "</span>", compactBanner ? "image" : "image-off", "toggle", 'aria-label="' + action + '" title="' + action + '" aria-pressed="' + !compactBanner + '"')}
  </section>`;
@@ -103,7 +107,7 @@ function nextShift() {
 const dateLabel = (d) => cap(ds[dow(d)].slice(0, 3));
 function agendaDay(d) {
   const ps = sort(
-    db.passes.filter(
+    visiblePasses().filter(
       (p) =>
         p.d === d ||
         (p.end < p.start && p.end !== "00:00" && add(p.d, 1) === d),
@@ -127,7 +131,7 @@ function agenda(queue) {
     ? listDates(weekStart(selected), add(weekStart(selected), 6))
     : listDates(first, last);
   const days = new Map();
-  for (const p of sort([...db.passes])) {
+  for (const p of sort(visiblePasses())) {
     if (!days.has(p.d)) days.set(p.d, []);
     days.get(p.d).push(p);
   }
@@ -144,9 +148,17 @@ function agenda(queue) {
       const cls = !q ? "free" : off(q) ? "off" : night(q) ? "night" : "light";
       const marked = entries.some((p) => flagged.has(p.id));
       const content = q
-        ? `<span class="slot">${off(q) ? "<strong>" + (q.freeDay ? "Ledig" : shortCode(q)) + "</strong><span>" + name(q) + "</span>" : "<strong>" + name(q) + "</strong><span>" + esc(q.start) + "<span>–" + esc(q.end) + "</span></span>"}</span>`
+        ? `<span class="slot">${off(q) ? "<strong>" + (q.freeDay ? "Ledig" : shortCode(q)) + "</strong><span>" + name(q) + "</span>" : "<strong>" + esc(category(q)) + "</strong><span>" + esc(q.start) + "<span>–" + esc(q.end) + "</span></span>"}</span>`
         : "";
-      const info = entries.map((p) => category(p) + " " + times(p)).join(", ");
+      const info = entries
+        .map((p) => category(p) + jobSuffix(p) + " " + times(p))
+        .join(", ");
+      const marks =
+        multiJob() && !jobFilter && entries.length
+          ? '<span class="jobMarks">' +
+            [...new Set(entries.map(jobId))].map(jobMark).join("") +
+            "</span>"
+          : "";
       const status =
         entries.length > 1
           ? "<small>+" + (entries.length - 1) + "</small>"
@@ -157,7 +169,7 @@ function agenda(queue) {
               : "";
       return B(
         "agenda:" + d,
-        '<span class="number">' + day(d) + "</span>" + status + content,
+        '<span class="number">' + day(d) + "</span>" + status + content + marks,
         "",
         "cell " + cls + (d === today ? " current-day" : ""),
         'aria-label="' +
@@ -172,17 +184,20 @@ function agenda(queue) {
     ? dates.flatMap((d) => days.get(d) || [])
     : [];
   return `<section class="book">
- <div class="calTop"><div class="monthNav">${icon("period:-1", "chevron-left", "Föregående månad", "plain small")}<h1>${cap(ms[mon(selected)])} <span>${year}</span></h1>${icon("period:1", "chevron-right", "Nästa månad", "plain small")}</div>
+ <div class="calTop"><div class="monthNav">${icon("period:-1", "chevron-left", "Föregående månad", "plain small")}<h1>${cap(ms[mon(selected)])} <span>${year}</span></h1>${icon("period:1", "chevron-right", "Nästa månad", "plain small")}${icon("monthMenu", "ellipsis-vertical", "Månadsmeny", "plain small")}</div>
  <div class="period">${B("agendaMode:0", "Månad", "", "", 'aria-pressed="' + !scheduleWeek + '"')}${B("agendaMode:1", "Vecka", "", "", 'aria-pressed="' + scheduleWeek + '"')}</div></div>
  ${scheduleWeek ? '<div class="weeks">' + weeks.map((d) => B("pickWeek:" + (d < start ? start : d), "v. " + weekNo(d), "", "", 'aria-pressed="' + (d === weekStart(selected)) + '"')).join("") + "</div>" : ""}
  <div class="grid">${ds.map((d) => '<span class="weekday">' + cap(d.slice(0, 3)) + "</span>").join("")}${cells}</div>
+ ${jobLegend()}
  <div class="legend"><span>Dag</span><span>Natt</span><span>Frånvaro</span>${B("inbox", flagged.size ? "Granska (" + flagged.size + ")" : "Inkorg", "", "")}</div>
  ${scheduleWeek ? '<div class="weekRows">' + rows(rowsInWeek) + "</div>" : ""}
  <div class="calLinks">${B("today", "I dag", "", "link")}${B("go:1", "Filter och lista", "list-filter", "link")}${B("new", "Nytt pass", "plus", "link")}</div>
  </section>`;
 }
 function showMonthTime(tab) {
-  const month = inYear().filter((p) => ym(p.d) === ym(selected));
+  const month = inYear()
+    .filter(visibleJob)
+    .filter((p) => ym(p.d) === ym(selected));
   const rows = tab
     ? month.filter(isLeave)
     : month.filter((p) => p.done && breakMinutes(p) > 0);
@@ -191,7 +206,7 @@ function showMonthTime(tab) {
     : "Rast · " + hrs(sum(rows, breakMinutes));
   const lines = rows
     .map((p) => {
-      if (tab) return "<div>" + esc(fmt(p.d)) + "</div>";
+      if (tab) return "<div>" + esc(fmt(p.d) + jobSuffix(p)) + "</div>";
       const detail = sourceActive(p)
         ? p.blocks
             .filter((b) => b.code === "RA")
@@ -203,7 +218,7 @@ function showMonthTime(tab) {
         : "Rast angiven på passet";
       return (
         '<div><div class="between"><b>' +
-        esc(fmt(p.d)) +
+        esc(fmt(p.d) + jobSuffix(p)) +
         "</b><b>" +
         hrs(breakMinutes(p)) +
         "</b></div><small>" +
@@ -226,8 +241,14 @@ function showMonthTime(tab) {
       "</div>",
   );
 }
+function selectedMonth(a) {
+  if (!jobFilter || a.missing || !multiJob()) return a.months[mon(selected)];
+  return travelTotals(
+    a.items.filter((x) => visibleJob(x) && ym(x.d) === ym(selected)),
+  );
+}
 function monthAmounts(a) {
-  const m = a.months[mon(selected)];
+  const m = selectedMonth(a);
   if (!m?.work) return "";
   if (a.net == null)
     return B("go:3", "Kontrollera årets belopp", "route", "lastEdit");
@@ -239,7 +260,7 @@ function monthAmounts(a) {
 function inboxPanel({ list, checks, ready, done, trips }, report) {
   const count = checks.length + trips.length;
   const title = cap(ms[mon(selected)]) + " " + year;
-  const estimates = estimateNote(report.months[mon(selected)] ?? {});
+  const estimates = estimateNote(selectedMonth(report) ?? {});
   const needs = checks
     .map(({ p, reason }) =>
       B(
@@ -262,7 +283,7 @@ function inboxPanel({ list, checks, ready, done, trips }, report) {
     : "";
   const readyGroup = ready.length
     ? `<section class="readyGroup"><div><h3>Redo att bekräfta</h3>${B("ready", "Visa lista", "", "")}</div>
- <div class="mini">${ready.map((p) => B("pass:" + p.id, `<b>${day(p.d)}</b><small>${dateLabel(p.d)}</small>${night(p) ? I("moon") : ""}`, "", "", 'aria-label="' + esc(fmt(p.d) + " " + category(p) + " " + times(p)) + '"')).join("")}</div>
+ <div class="mini">${ready.map((p) => B("pass:" + p.id, `<b>${day(p.d)}</b><small>${dateLabel(p.d)}</small>${night(p) ? I("moon") : ""}`, "", "", 'aria-label="' + esc(fmt(p.d) + " " + category(p) + jobSuffix(p) + " " + times(p)) + '"')).join("")}</div>
  ${B("approveReady", "Bekräfta " + ready.length + " pass" + I("check-check"), "", "batch")}
  </section>`
     : "";
@@ -296,10 +317,9 @@ function syncNav() {
   const panel = $("#inkorg");
   if (!panel) return;
   const focus =
-    innerWidth >= 930
-      ? panel.contains(document.activeElement)
-      : panel.getBoundingClientRect().top < innerHeight * 0.42 &&
-        panel.getBoundingClientRect().bottom > 0;
+    innerWidth < 930 &&
+    panel.getBoundingClientRect().top < innerHeight * 0.42 &&
+    panel.getBoundingClientRect().bottom > 0;
   for (const el of rail.querySelectorAll(".navItem")) {
     if (el.dataset.a === (focus ? "inbox" : "go:0"))
       el.setAttribute("aria-current", "page");
@@ -308,6 +328,9 @@ function syncNav() {
 }
 function dashboardAction(action, s, n) {
   switch (action) {
+    case "filterJob":
+      pickJob(n);
+      break;
     case "banner":
       compactBanner = !compactBanner;
       try {

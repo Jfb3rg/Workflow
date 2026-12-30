@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 log = logging.getLogger(__name__)
 STOCKHOLM = ZoneInfo("Europe/Stockholm")
 FILENAME = re.compile(
-    r"workflow-([0-9a-f]{12})-(auto|manual|before)-(\d{8}-\d{6}-\d{6})\.sqlite"
+    r"workflow-([0-9a-f]{12})-(auto|manual|before|clear)-(\d{8}-\d{6}-\d{6})\.sqlite"
 )
 CLOCK = re.compile(r"(?:[01]\d|2[0-3]):[0-5]\d")
 LIMIT = 32 * 1024 * 1024
@@ -51,6 +51,28 @@ def validate_state(state):
             if not all(
                 isinstance(item, dict) and type(item.get("id")) is int
                 for item in state[key]
+            ):
+                raise ValueError
+        # Äldre filer har en profil på toppnivån och saknar jobb-id.
+        jobs = state.get("jobs", [])
+        if not isinstance(jobs, list):
+            raise ValueError
+        ids = {1}
+        for job in jobs:
+            if (
+                not isinstance(job, dict)
+                or type(job.get("id")) is not int
+                or job["id"] <= 1
+                or job["id"] in ids
+                or not isinstance(job.get("profile"), str)
+                or not job["profile"].strip()
+            ):
+                raise ValueError
+            ids.add(job["id"])
+        for entry in state["passes"] + state["tours"]:
+            if (
+                type(entry.get("jobId", 1)) is not int
+                or entry.get("jobId", 1) not in ids
             ):
                 raise ValueError
         for p in state["passes"]:
@@ -333,6 +355,43 @@ class Backups:
                 for old in older[: max(0, len(files) - self.cfg["keep"])]:
                     old.unlink()
             return name
+
+    def clear_month(self, month, job_id, rev):
+        """Rensa exakt ett jobb efter en verifierad kopia av samma revision."""
+        if (
+            not isinstance(month, str)
+            or not re.fullmatch(r"20[0-9]{2}-(0[1-9]|1[0-2])", month)
+            or type(job_id) is not int
+            or job_id < 1
+        ):
+            raise BackupError("Välj en månad och ett jobb.")
+        with self.lock, closing(sqlite3.connect(self.path)) as db, db:
+            current, body = db.execute(
+                "SELECT rev,body FROM state WHERE singleton=1"
+            ).fetchone()
+            if current != rev:
+                raise BackupError("Schemat har ändrats. Ladda om sidan.")
+            state = json.loads(body)
+            validate_state(state)
+            if int(month[:4]) in state["locked"]:
+                raise BackupError("Året är låst.")
+            before = len(state["passes"])
+            state["passes"] = [
+                p
+                for p in state["passes"]
+                if not (p["d"].startswith(month + "-") and p.get("jobId", 1) == job_id)
+            ]
+            removed = before - len(state["passes"])
+            if not removed:
+                raise BackupError("Inget att rensa för detta jobb och denna månad.")
+            safety = self.store(db, "clear", datetime.now(STOCKHOLM))
+            changed = db.execute(
+                "UPDATE state SET body=?,rev=rev+1 WHERE singleton=1 AND rev=?",
+                (json.dumps(state, allow_nan=False), current),
+            )
+            if changed.rowcount != 1:
+                raise BackupError("Schemat ändrades under kopieringen. Ladda om sidan.")
+        return {"rev": current + 1, "safety": safety, "removed": removed}
 
     def restore(self, blob, rev, digest):
         state = read_state(blob)

@@ -64,13 +64,25 @@ Kör `./start.sh` och öppna http://127.0.0.1:8717 på samma dator. Compose anv�
 
 För en egen backupmapp med Compose, kör `BACKUP_PATH=/absolut/sökväg ./start.sh` med en befintlig skrivbar mapp. Ange samma variabel vid nästa start.
 
+## Jobb och gemensam kalender
+
+Välj **Nytt jobb** högst upp. Ditt befintliga schema, dina turer och din resväg hör till den första profilen. Du kan döpa om den under **Inställningar → Jobbprofil**. Varje jobb har egna turer och reseinställningar. Samma vaktnummer kan användas på flera jobb. Schemakoder och årsregler är gemensamma.
+
+Välj **Alla jobb** eller ett jobb i menyn. Filtret gäller schema, inkorg, turer och månadsbelopp. I den gemensamma vyn får du välja jobb vid import och när du skapar ett pass. **Årsunderlag** och PDF omfattar alla jobb. Årsgränsen för 2.1 dras en gång. Resor beräknas från hemmet för respektive jobb. Ange arbetsgivare i båda profilerna om arbetsgivaren är densamma. Kontrollera de faktiska enkelresorna om du kör direkt mellan två jobb.
+
+## Rensa en månad
+
+Öppna **⋮** intill månaden och välj **Rensa månad**. I vyn Alla jobb väljer du ett jobb. Kontrollera jobb, månad och antal poster innan du bekräftar. Då tas schemaposter och tillhörande resor bort för valt jobb. Ett nattpass hör till månaden då det börjar. Turer, inställningar, andra jobb och övriga månader finns kvar.
+
+WorkFlow sparar först en säkerhetskopia i vald backupmapp. Om kopian misslyckas avbryts rensningen. Låsta år kan inte rensas. Du kan ångra direkt i inkorgen eller återställa hela databasen från **Inställningar → Säkerhetskopior → Återställ → Före månadsrensning**.
+
 ## Schema och inkorg
 
 Bannern visar ditt pågående eller nästa pass, även över midnatt. Tryck på passet för att öppna det. Bilden av vägen visas från start. Bildknappen växlar till en kompakt rad med samma uppgifter. Valet sparas i webbläsaren.
 
 Under **Schema** kan du bläddra mellan månader, växla till vecka och trycka på en dag för att se pass eller lägga till ett nytt. **Filter och lista** öppnar den detaljerade kalendern. Du hittar årsdiagrammet och preliminära avdrag under schemat.
 
-**Inkorg** gäller den valda månaden. På mobilen når du den via menyn längst ned. Orange markeringar visar vilka dagar du behöver granska. Pass med exempelvis ändrade tider jämfört med en sparad tur, övertid, delvis frånvaro eller flera pass på samma dag granskar du var för sig. Klockan visar obekräftade pass även från andra öppna år.
+**Inkorg** gäller den valda månaden. På datorn visas inkorgen bredvid schemat. På mobilen når du den via menyn längst ned. Orange markeringar visar vilka dagar du behöver granska. Pass med exempelvis ändrade tider jämfört med en sparad tur, övertid, delvis frånvaro eller flera pass på samma dag granskar du var för sig. Klockan visar obekräftade pass även från andra öppna år.
 
 Kontrollera passen under **Visa lista**. Om de stämmer kan du bekräfta alla i den gruppen med ett tryck. Du kan ångra senaste ändringen i inkorgen så länge fliken är öppen. När du bekräftar passen räknas resorna ut direkt. I inkorgen visas månadens belopp för 2.1 och 2.2.
 
@@ -89,7 +101,7 @@ Markera att du kontrollerat beloppen och villkoren och välj **Spara år**. Om r
 
 Öppna **Mina resor** i Inkorg eller Årsunderlag. Du kan också ändra samma uppgifter i profilen. WorkFlow räknar automatiskt om godkända pass i öppna år. Du behöver inte importera schemat eller godkänna månaden igen.
 
-**2.1 Till och från jobbet** gäller resan mellan hemmet och arbetsplatsen. Ange kortaste vägen i kilometer enkel väg. En tur och retur räknas en gång per pass även över midnatt. Resvägen används för alla öppna år. För egen bil kan du välja att bara se en uppskattad kostnad. Välj rätt villkor för tidsvinst eller saknad kollektivtrafik för att ta med beloppet i underlaget. Kontrollera tidsvinsten per skift. För kollektivtrafik anger du kostnaden per pass utan att dubbelräkna biljetter. Månadssumman visas före årsgränsen. Årsgränsen dras en gång i årsberäkningen.
+**2.1 Till och från jobbet** gäller resan mellan hemmet och arbetsplatsen. Ange kortaste vägen i kilometer enkel väg. En tur och retur räknas en gång per pass även över midnatt. Resvägen används för alla öppna år. Med **Egen bil – beräknad resekostnad** visas en uppskattad kostnad. Välj rätt villkor för tidsvinst eller saknad kollektivtrafik för att ta med beloppet i underlaget. Kontrollera tidsvinsten per skift. För kollektivtrafik anger du kostnaden per pass utan att dubbelräkna biljetter. Månadssumman visas före årsgränsen. Årsgränsen dras en gång i årsberäkningen.
 
 **2.2 Nattjobb med lastbil** räknas automatiskt när ett godkänt pass täcker hela natten 00–06. Passets start och slut används för avresa och återkomst. Inrikes resa och inget traktamente är förvalda. Ingen logi läggs till automatiskt. Ett tidigare Nej till ökade utgifter visas separat i årsunderlaget och PDF-filen. Schablonen är preliminär. Kontrollera avstånd och ökade utgifter före deklaration.
 
@@ -119,7 +131,7 @@ GitHub Actions testar och bygger efter ändringar på main. Avbilden publiceras 
 
 Kör `python3 -m unittest discover -s tests` för schematolkning och installation. Kör `node --test tests/travel.test.js` för resorna. Kör `python3 assemble.py` efter `npm ci` och sedan `python3 tests/overview_browser.py` för att testa översikten i Playwright med Chromium. Det testet använder en simulerad server.
 
-För övriga webbläsarprov används Playwright med Chromium och en separat tom testcontainer som publicerar port 8717 på 127.0.0.1:18717. Kör `python3 tests/smoke.py` mot den tillfälliga containern. Kör även `python3 tests/travel_browser.py` i en egen tom testcontainer med pdftotext installerat på testvärden. Kör `python3 tests/years_browser.py` med pypdf för att kontrollera egna år, PDF-länkar och låsta belopp i ytterligare en tom testcontainer. Kör `python3 tests/backup_browser.py` i en egen tom testcontainer med en skrivbar testmapp på `/backup`. Testerna skapar ett tillfälligt lösenord och fiktiva pass.
+För övriga webbläsarprov används Playwright med Chromium och en separat tom testcontainer som publicerar port 8717 på 127.0.0.1:18717. Kör `python3 tests/smoke.py` mot den tillfälliga containern. Kör även `python3 tests/travel_browser.py` i en egen tom testcontainer med pdftotext installerat på testvärden. Kör `python3 tests/years_browser.py` med pypdf för att kontrollera egna år, PDF-länkar och låsta belopp i ytterligare en tom testcontainer. Kör `python3 tests/backup_browser.py` i en egen tom testcontainer med en skrivbar testmapp på `/backup`. Kör även `python3 tests/jobs_browser.py` i en egen tom testcontainer för jobbfilter, månadsrensning och återställning. Testerna skapar ett tillfälligt lösenord och fiktiva pass.
 
 ## Licens
 

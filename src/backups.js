@@ -6,6 +6,7 @@ const backupKinds = {
   auto: "Automatisk",
   manual: "Manuell",
   before: "Före återställning",
+  clear: "Före månadsrensning",
 };
 const locationLabel = (t) =>
   t === "external" ? "Unraid · /backup" : "Datamappen · backups";

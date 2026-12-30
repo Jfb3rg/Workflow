@@ -28,7 +28,7 @@ function commuteFields(v) {
     ]) +
     choice("method", "Färdsätt", [
       ["", "Välj"],
-      ["estimate", "Egen bil · visa kostnad"],
+      ["estimate", "Egen bil – beräknad resekostnad"],
       ["car", "Egen bil · tidsvinst"],
       ["missing", "Egen bil · kollektivtrafik saknas minst 2 km"],
       ["transit", "Kollektivtrafik"],
@@ -43,19 +43,19 @@ function commuteFields(v) {
     )
   );
 }
-function usualCommute() {
-  const c = db.commute ?? {};
+function usualCommute(job) {
+  const c = job.commute ?? {};
   return { ...c, legs: c.legs || "2", method: c.method || "estimate" };
 }
-function usualFields() {
+function usualFields(job) {
   return `<div class="stack travel-fields">
     <h3>2.1 · Till och från jobbet</h3>
-    ${commuteFields(usualCommute())}
+    ${commuteFields(usualCommute(job))}
     <small class="carHint">Välj vilket bilvillkor du uppfyller för att ta med beloppet i årsunderlaget.</small>
     </div>
     <hr><h3>2.2 · Nattjobb med lastbil</h3>
     <small>Godkända pass som täcker hela 00–06 räknas automatiskt. Inrikes, passets tider och inget traktamente är förvalda.</small>
-    <details class="tour-travel" ${db.serviceDefault === "no" || db.serviceDefault === "" || db.timeDefault === "manual" || db.allowance !== "none" ? "open" : ""}><summary>Andra resevillkor</summary><div class="stack">
+    <details class="tour-travel" ${job.serviceDefault === "no" || job.serviceDefault === "" || job.timeDefault === "manual" || job.allowance !== "none" ? "open" : ""}><summary>Andra resevillkor</summary><div class="stack">
     ${select(
       "serviceDefault",
       "Tjänsteresa",
@@ -64,7 +64,7 @@ function usualFields() {
         ["no", "Ingen tjänsteresa"],
         ["", "Välj per resa"],
       ],
-      db.serviceDefault ?? "yes",
+      job.serviceDefault ?? "yes",
     )}
     ${select(
       "timeDefault",
@@ -73,18 +73,19 @@ function usualFields() {
         ["shift", "Använd passets tider"],
         ["manual", "Ange separat"],
       ],
-      db.timeDefault ?? "shift",
+      job.timeDefault ?? "shift",
     )}
-    ${select("allowance", "Traktamente från arbetsgivaren", allowanceOptions, db.allowance)}
+    ${select("allowance", "Traktamente från arbetsgivaren", allowanceOptions, job.allowance)}
     </div></details>
-    <small>Resvägen gäller alla öppna år. Egna uppgifter på turer och pass har företräde.</small>`;
+    <small>Resvägen gäller jobbets alla öppna år. Egna uppgifter på turer och pass har företräde.</small>`;
 }
-function showUsual() {
+function showUsual(id) {
   show(
-    "Mina resor",
-    form("usual", usualFields()),
+    "Mina resor" + (multiJob() ? " · " + esc(jobName(id)) : ""),
+    form("usual", usualFields(jobSettings(id))),
     B("close", "Avbryt") + submit("Spara och räkna om"),
   );
+  $("#edit").dataset.job = id;
   filterTravelFields($("#edit"));
 }
 function travelFields(v, actual) {
@@ -174,7 +175,7 @@ function filterTravelFields(f) {
 function matchedTour(p) {
   return (
     tour(p) ||
-    db.tours.find(
+    jobTours(jobId(p)).find(
       (t) =>
         p.vakt &&
         t.num === p.vakt &&
@@ -191,36 +192,53 @@ function withCommute(values, defaults) {
   }
   return result;
 }
-function tourDefaults(t) {
+function tourDefaults(t, id = jobId(t)) {
+  const job = jobSettings(id);
   return withCommute(
     {
-      service: db.serviceDefault ?? "yes",
-      allowance: db.allowance ?? "none",
+      service: job.serviceDefault ?? "yes",
+      allowance: job.allowance ?? "none",
       ...t?.travel,
     },
-    usualCommute(),
+    usualCommute(job),
   );
 }
 function travelDraft(p) {
   const t = matchedTour(p);
   if (p.previousTravel && !p.travel) return p.previousTravel;
-  if (p.travel) return withCommute(p.travel, tourDefaults(t));
-  const draft = { place: t?.name, ...tourDefaults(t) };
-  if (db.timeDefault !== "manual" && !draft.depart && !draft.back) {
+  if (p.travel) return withCommute(p.travel, tourDefaults(t, jobId(p)));
+  const draft = { place: t?.name, ...tourDefaults(t, jobId(p)) };
+  if (
+    jobSettings(jobId(p)).timeDefault !== "manual" &&
+    !draft.depart &&
+    !draft.back
+  ) {
     draft.depart = p.start;
     draft.back = p.end;
     draft.nextDay = p.end < p.start ? "1" : "0";
   }
   return draft;
 }
-function severalPasses(p) {
-  return db.passes.some((q) => q.id !== p.id && q.d === p.d && !off(q));
+function severalPasses(p, sameEmployer = false) {
+  // Resan hemifrån är knuten till jobbet. Två jobb kan ha samma arbetsgivare.
+  const company = (x) =>
+    jobSettings(jobId(x)).company?.trim().toLocaleLowerCase("sv");
+  return db.passes.some(
+    (q) =>
+      q.id !== p.id &&
+      q.d === p.d &&
+      !off(q) &&
+      (!sameEmployer ||
+        (q.done &&
+          (jobId(q) === jobId(p) ||
+            (company(p) && company(p) === company(q))))),
+  );
 }
 // En bekräftelse gäller även äldre pass. Härled resorna utan att skriva i schemat.
 function passTravel(p, now) {
   const travel =
     p.done && !p.previousTravel && !off(p) ? travelDraft(p) : undefined;
-  const result = travelResult(p, travel, now, severalPasses(p));
+  const result = travelResult(p, travel, now, severalPasses(p, true));
   return { travel, ...result };
 }
 function resultLine(title, r) {
@@ -249,7 +267,7 @@ function showTravel(p) {
   const mixed =
     sourceActive(p) && p.blocks.some((b) => absenceCodes.includes(b.code));
   show(
-    "Resor · " + esc(p.d),
+    "Resor · " + esc(p.d + jobSuffix(p)),
     "<b>" +
       name(p) +
       " · " +
@@ -287,12 +305,31 @@ function previewTravel() {
     p,
     Object.fromEntries(new FormData(f)),
     stockholmNow(),
-    severalPasses(p),
+    severalPasses(p, true),
   );
   $("#trip-math").innerHTML =
     resultLine("2.1 Arbetsresor", x.commute) +
     resultLine("2.2 Tjänsteresor", x.service);
 }
+const travelTotals = (list) => ({
+  work: sum(list, (x) => x.work),
+  gross: moneyRound(sum(list, (x) => x.commute.total)),
+  trips: moneyRound(sum(list, (x) => x.service.total)),
+  estimatedGross: moneyRound(sum(list, (x) => x.commute.estimate || 0)),
+  estimatedTrips: moneyRound(sum(list, (x) => x.service.estimate || 0)),
+  scheduledTrips: moneyRound(
+    sum(list, (x) => x.service.total + (x.service.estimate || 0)),
+  ),
+  missingKm: list.filter(
+    (x) => x.commute.state === "estimate" && !positive(x.travel.km),
+  ).length,
+  nights: list.filter(
+    (x) => x.service.state === "green" || x.service.state === "estimate",
+  ).length,
+  pending: list.filter(
+    (x) => x.commute.state === "gold" || x.service.state === "gold",
+  ).length,
+});
 function annualReport() {
   if (db.locked.includes(year)) {
     const saved = db.reports?.[year];
@@ -313,34 +350,16 @@ function annualReport() {
     .filter((p) => !isLeave(p))
     .map((p) => ({
       id: p.id,
+      jobId: jobId(p),
       d: p.d,
-      title: category(p),
+      title: category(p) + jobSuffix(p),
       times: times(p),
       work: p.done ? dur(p) : 0,
       off: off(p),
       done: p.done,
       ...passTravel(p, now),
     }));
-  const totals = (list) => ({
-    work: sum(list, (x) => x.work),
-    gross: moneyRound(sum(list, (x) => x.commute.total)),
-    trips: moneyRound(sum(list, (x) => x.service.total)),
-    estimatedGross: moneyRound(sum(list, (x) => x.commute.estimate || 0)),
-    estimatedTrips: moneyRound(sum(list, (x) => x.service.estimate || 0)),
-    scheduledTrips: moneyRound(
-      sum(list, (x) => x.service.total + (x.service.estimate || 0)),
-    ),
-    missingKm: list.filter(
-      (x) => x.commute.state === "estimate" && !positive(x.travel.km),
-    ).length,
-    nights: list.filter(
-      (x) => x.service.state === "green" || x.service.state === "estimate",
-    ).length,
-    pending: list.filter(
-      (x) => x.commute.state === "gold" || x.service.state === "gold",
-    ).length,
-  });
-  const a = totals(items);
+  const a = travelTotals(items);
   return {
     year,
     rule: yearRule(year) ?? null,
@@ -351,7 +370,7 @@ function annualReport() {
     net: rates ? moneyRound(Math.max(0, a.gross - rates.threshold)) : null,
     months: ms.map((n, i) => ({
       name: cap(n),
-      ...totals(items.filter((x) => mon(x.d) === i)),
+      ...travelTotals(items.filter((x) => mon(x.d) === i)),
     })),
   };
 }
@@ -392,7 +411,7 @@ function taxDashboard(a) {
       ${a.scheduledTrips != null && a.estimatedTrips ? "<small>Av detta har " + cash(a.estimatedTrips) + " ett tidigare Nej. Exklusive dessa pass blir det " + cash(a.trips) + ".</small>" : ""}</section>
     </div>`;
   return `<section class="card pad stack tax-summary">
-    <div class="between wrap"><h2>Preliminärt underlag</h2>${B("year", year + I("chevron-down"))}</div>
+    <div class="between wrap"><h2>Preliminärt underlag${multiJob() ? " · Alla jobb" : ""}</h2>${B("year", year + I("chevron-down"))}</div>
     ${cards}
     ${a.net === null && !frozen ? B("rule:" + year, "Ange eller kontrollera årets belopp", "pencil") : ""}
     ${estimateNote(a) ? '<p class="sub">' + estimateNote(a) + "</p>" : ""}

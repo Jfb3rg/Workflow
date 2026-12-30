@@ -12,7 +12,9 @@ const context = {
   URL,
 };
 const { run, annual, overlap, init, rates, draft, report } = vm.runInNewContext(
-  fs.readFileSync("src/rules.js", "utf8") +
+  fs.readFileSync("src/jobs.js", "utf8") +
+    "\n" +
+    fs.readFileSync("src/rules.js", "utf8") +
     "\n" +
     fs.readFileSync("src/travel.js", "utf8") +
     "\n" +
@@ -332,4 +334,51 @@ test("Hela januari beräknas utan kryssruta. Tidigare Nej visas separat", () => 
     undefined,
   );
   assert.equal(calc({ extra: "no", baseKm: "25" }).service.estimate, undefined);
+});
+
+test("Gemensamt årsunderlag har en gräns och jobbets egna resor och turer", () => {
+  const commute = { legs: "2", km: "32", method: "missing" };
+  const other = {
+    id: 2,
+    profile: "Jobb B",
+    company: "Andra",
+    commute: { ...commute, km: "12" },
+  };
+  const settings = {
+    company: "Första",
+    commute,
+    jobs: [other],
+    tours: [
+      {
+        id: 1,
+        num: "01",
+        name: "Tur A",
+        days: "Alla dagar",
+        travel: { service: "no" },
+      },
+      { id: 2, jobId: 2, num: "01", name: "Tur B", days: "Alla dagar" },
+    ],
+  };
+  const passes = Array.from({ length: 80 }, (_, i) =>
+    new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10),
+  ).flatMap((d, i) => [
+    { ...p, d, id: i * 2 + 1, vakt: "01", start: "08:00", end: "12:00" },
+    { ...p, d, id: i * 2 + 2, vakt: "01", jobId: 2 },
+  ]);
+  init(2026, { ...settings, passes });
+  const a = report();
+  assert.equal(a.gross, 17600);
+  assert.equal(a.net, 2600);
+  assert.equal(a.trips, 24000);
+  assert.equal(a.items[0].travel.place, "Tur A");
+  assert.equal(a.items[1].travel.place, "Tur B");
+  assert.equal(a.items[0].commute.total, 160);
+  assert.equal(a.items[1].commute.total, 60);
+  assert.equal(a.pending, 0);
+  init(2026, {
+    ...settings,
+    jobs: [{ ...other, company: "Första" }],
+    passes: passes.slice(0, 2),
+  });
+  assert.equal(report().pending, 2);
 });

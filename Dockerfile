@@ -3,7 +3,7 @@ WORKDIR /build
 COPY package*.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY src src/
-RUN node --check src/backups.js && node --check src/app.js && node --check src/rules.js && node --check src/travel.js && node --check src/declaration.js
+RUN node --check src/jobs.js && node --check src/backups.js && node --check src/app.js && node --check src/rules.js && node --check src/travel.js && node --check src/declaration.js
 
 FROM python:3.13-slim AS ui
 WORKDIR /build

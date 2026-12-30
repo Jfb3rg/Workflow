@@ -127,6 +127,8 @@ async function load() {
     upgradeLockedReports();
     revision = data.rev;
     try {
+      const savedJob = Number(sessionStorage.getItem("workflow.job"));
+      if (jobSettings(savedJob)) jobFilter = savedJob;
       compactBanner = localStorage.getItem("workflow.compactBanner") === "true";
     } catch {}
     window.addEventListener("resize", landscape);
@@ -196,8 +198,8 @@ async function update(message, fn) {
   }
 }
 const find = (id) => db.passes.find((p) => p.id == id),
-  tour = (p) => db.tours.find((t) => t.id === p.t),
-  name = (p) => esc(category(p)),
+  tour = (p) => db.tours.find((t) => t.id === p.t && jobId(t) === jobId(p)),
+  name = (p) => esc(category(p) + (!jobFilter ? jobSuffix(p) : "")),
   number = (p) => esc(tour(p)?.num || p.vakt || "–"),
   inYear = (y = year) => sort(db.passes.filter((p) => p.d.startsWith(y))),
   pending = (p) => !off(p) && !p.done && !locked(p.d) && shiftEnd(p) <= now,
@@ -212,8 +214,9 @@ function render() {
   if (view !== 3) year = Number(selected.slice(0, 4));
   document.documentElement.classList.toggle("dark", db.dark);
   document.title = "WorkFlow · " + nav[view];
+  if (jobFilter && !jobSettings(jobFilter)) jobFilter = 0;
   const queue = view === 0 ? monthQueue() : null;
-  rail.innerHTML = topBar(queue);
+  rail.innerHTML = topBar(queue) + jobBar();
   if (view === 0) {
     app.innerHTML = home(queue);
     landscape();
@@ -297,7 +300,7 @@ function yearOverview(report) {
     .join("");
   return `<section class="hero">
     <div class="summary">
-      <div class="between"><span>Preliminärt underlag</span>${B("year", year + I("chevron-down"), "", "year")}</div>
+      <div class="between"><span>Preliminärt underlag${multiJob() ? " · Alla jobb" : ""}</span>${B("year", year + I("chevron-down"), "", "year")}</div>
       ${B("go:3", `<strong>${total}</strong>${I("arrow-up-right")}<span>${detail}</span>`, "", "amount", 'aria-label="Öppna deklarationen, preliminärt underlag ' + total + ". " + detail + '"')}
       ${available ? `<div class="split"><div>2.1 Arbetsresor<b>${cash(Number(report.net))}</b><small>${cash(report.gross)} före årsgränsen</small></div><div>2.2 Tjänsteresor<b>${cash(Number(trips))}</b>${report.estimatedTrips ? "<small>" + (report.scheduledTrips == null ? "+ " + cash(report.estimatedTrips) + " uppskattat" : "Varav " + cash(report.estimatedTrips) + " endast i schemat") + "</small>" : ""}</div></div>` : B("go:3", "Visa underlag", "file-text", "link")}
     </div>
@@ -360,7 +363,7 @@ function calendar() {
     end = last;
   }
   const all = sort(
-      db.passes.filter(
+      visiblePasses().filter(
         (p) =>
           [
             mode !== 2 || !isLeave(p),
@@ -476,12 +479,13 @@ function registry() {
 function registryRows(q) {
   return (
     register()
+      .filter((t) => tab || visibleJob(t))
       .filter((t) =>
         (t.num + " " + t.name).toLowerCase().includes(q.toLowerCase()),
       )
       .map(
         (t) =>
-          `<div class="row"><button class="grow flex" data-a="editreg:${t.id}"><span class="tile">${I(tab ? "bookmark" : "route")}</span><span class="grow"><b>${esc(t.name)}</b><small>${esc(t.num)}${tab ? "" : " · " + esc(t.days)}</small></span></button>${tab ? "" : '<span class="stamp desktop">' + times(t) + "</span>"}${icon("dup:" + t.id, "copy", "Duplicera", "small plain desktop")}${icon("editreg:" + t.id, "pencil", "Ändra", "small")}</div>`,
+          `<div class="row"><button class="grow flex" data-a="editreg:${t.id}"><span class="tile">${I(tab ? "bookmark" : "route")}</span><span class="grow"><b>${esc(t.name + (!tab && !jobFilter ? jobSuffix(t) : ""))}</b><small>${esc(t.num)}${tab ? "" : " · " + esc(t.days)}</small></span></button>${tab ? "" : '<span class="stamp desktop">' + times(t) + "</span>"}${icon("dup:" + t.id, "copy", "Duplicera", "small plain desktop")}${icon("editreg:" + t.id, "pencil", "Ändra", "small")}</div>`,
       )
       .join("") || '<p class="empty">Inga träffar.</p>'
   );
@@ -516,7 +520,9 @@ function taxReferences(a) {
       .map((s) => taxLink(s.url, s.label))
       .join("");
 
-  const allowance = allowanceOptions.find(([key]) => key === db.allowance)?.[1];
+  const allowance = allowanceOptions.find(
+    ([key]) => key === jobSettings(currentJob()).allowance,
+  )?.[1];
   return `<section class="card pad stack tax-sources" aria-labelledby="tax-heading">
     <div class="between wrap"><h2 id="tax-heading">Skatteverket och årskällor</h2></div>
     <div class="tax-groups">
@@ -527,7 +533,7 @@ function taxReferences(a) {
       <section>
         <h3>2.2 Tjänsteresor</h3>
         ${links("service")}
-        <div class="flex wrap"><small>Förval · ${esc(allowance ?? "Ej valt")}</small>${B("go:4", "Ändra", "pencil", "link", 'aria-label="Ändra förval för traktamente"')}</div>
+        ${multiJob() ? "" : '<div class="flex wrap"><small>Förval · ' + esc(allowance ?? "Ej valt") + "</small>" + B("go:4", "Ändra", "pencil", "link", 'aria-label="Ändra förval för traktamente"') + "</div>"}
       </section>
     </div>
     <div>${links("general")}
@@ -535,6 +541,7 @@ function taxReferences(a) {
   </section>`;
 }
 function prefs() {
+  const job = jobSettings(currentJob());
   return `<div class="stack preferences">
     <nav class="card shortcuts" aria-label="Genvägar i inställningar">
       ${B("jump:backups", "Säkerhetskopior", "database", "link")}
@@ -542,8 +549,8 @@ function prefs() {
       ${B("jump:rules", "Skatteregler", "file-text", "link")}
       ${B("jump:appearance", "Utseende", "moon", "link")}
     </nav>
-    <section class="card pad stack" id="backups">${backupPanel()}</section><div id="profile" class="card pad stack"><h2>Profil</h2><form data-form="profile" class="stack">${field("profile", "Profilnamn", db.profile, "text", 'required maxlength="28"')}${field("company", "Arbetsgivare", db.company, "text", 'maxlength="50"')}
-  <hr>${usualFields()}
+    <section class="card pad stack" id="backups">${backupPanel()}</section><div id="profile" class="card pad stack"><h2>Jobbprofil</h2><form data-form="profile" data-job="${currentJob()}" class="stack">${field("profile", "Jobbnamn", job.profile, "text", 'required maxlength="28"')}${field("company", "Arbetsgivare", job.company, "text", 'maxlength="50"')}
+  <hr>${usualFields(job)}
   <div><button class="btn primary">Spara profil</button></div></form></div>${rulesPanel()}<div id="appearance" class="card pad stack">${lan ? B("logout", "Logga ut", "log-out") : ""}<hr><h3>Utseende</h3>${seg("theme", [I("sun") + "Ljust", I("moon") + "Mörkt"], +db.dark)}<hr><div class="flex wrap">${B("undo", "Ångra senaste ändring", "undo-2", "btn", undo ? "" : "disabled")}</div></div></div>`;
 }
 function show(title, body, foot = "") {
@@ -604,7 +611,7 @@ const clockFields = (p) =>
     "number",
     'min="0" max="1439" required',
   );
-function editPass(p, copy = false, initialDate) {
+function editPass(p, copy = false, initialDate, id = jobId(p)) {
   const v = p
     ? { ...p }
     : {
@@ -642,7 +649,7 @@ function editPass(p, copy = false, initialDate) {
       "Tur och vaktnummer",
       [
         [-1, v.vakt && v.t === -1 ? "Vakt " + v.vakt : "Eget pass"],
-        ...db.tours.map((t) => [t.id, t.name + " · " + t.num]),
+        ...jobTours(id).map((t) => [t.id, t.name + " · " + t.num]),
       ],
       v.t,
     ) +
@@ -662,10 +669,12 @@ function editPass(p, copy = false, initialDate) {
       ? "<small>Om du ändrar passet behöver du bekräfta resorna på nytt. Vid byte av tur används den nya turens uppgifter.</small>"
       : "");
   show(
-    p && !copy ? "Ändra pass" : "Nytt pass",
+    (p && !copy ? "Ändra pass" : "Nytt pass") +
+      (multiJob() ? " · " + esc(jobName(id)) : ""),
     form("pass", body, p && !copy ? p.id : ""),
     B("close", "Avbryt") + submit("Spara pass"),
   );
+  $("#edit").dataset.job = id;
   calc();
 }
 const norm = (v) =>
@@ -702,7 +711,7 @@ function calc() {
       ? hrs(dur(p)) + " arbete" + (p.end < p.start ? " · Slutar nästa dag" : "")
       : "Ange tider i formatet 22:00.";
 }
-function editReg(id, copy) {
+function editReg(id, copy, targetJob) {
   const t = register().find((x) => x.id == id) || {
       name: "",
       num: "",
@@ -712,6 +721,7 @@ function editReg(id, copy) {
       rest: 30,
     },
     fresh = id === "new" || copy;
+  const owner = targetJob ?? jobId(t);
   const used =
     !fresh &&
     (tab
@@ -719,7 +729,10 @@ function editReg(id, copy) {
         db.passes.some((p) => p.code === t.num)
       : db.passes.some((p) => p.t === t.id));
   show(
-    (fresh ? "Ny " : "Ändra ") + (tab ? "schemakod" : "tur"),
+    (fresh ? "Ny " : "Ändra ") +
+      (tab
+        ? "schemakod"
+        : "tur" + (multiJob() ? " · " + esc(jobName(owner)) : "")),
     form(
       "reg",
       field(
@@ -746,7 +759,7 @@ function editReg(id, copy) {
             ) +
             clockFields(t) +
             '<details class="tour-travel"><summary>Resor och avstånd · 2.1 och 2.2</summary>' +
-            travelFields(tourDefaults(t), false) +
+            travelFields(tourDefaults(t, owner), false) +
             "</details>") +
         (used
           ? "<small>Posten används i schemat eller ingår i grundregistret. Numret eller koden är låst.</small>"
@@ -760,6 +773,7 @@ function editReg(id, copy) {
       submit("Spara"),
   );
   if (!tab) {
+    $("#edit").dataset.job = owner;
     filterTravelFields($("#edit"));
     if (copy && t.travel) $("#edit").dataset.travelChanged = "yes";
   }
@@ -883,6 +897,7 @@ function overlap(v, passes) {
   const [start, end] = range(v);
   return passes.some((x) => {
     // Ledig betyder att inget nytt pass startar den dagen. Ett tidigare nattpass kan fortsätta in på dagen.
+    if (jobId(v) !== jobId(x) && (off(v) || off(x))) return false;
     if (
       v.freeDay ||
       x.freeDay ||
@@ -922,10 +937,11 @@ modal.addEventListener("close", () => {
     modal.replaceChildren();
   }
 });
-function preview() {
+function preview(id) {
+  const suffix = multiJob() ? " · " + esc(jobName(id)) : "";
   importRows = [];
   show(
-    "Importera schema",
+    "Importera schema" + suffix,
     `<p>Välj ett månadsschema från Medvind eller en PDF med en rad per pass.</p><div class="info green">Du granskar schemat innan något läggs till. Originalfilen sparas inte.</div><input type="file" id="file" accept="application/pdf"><div id="progress" role="status"></div>`,
   );
   $("#file").onchange = async (e) => {
@@ -949,13 +965,14 @@ function preview() {
       const { rows, skipped, ignored } = report;
       const calendar = report.format === "Medvind";
       importRows = rows.map((p) => {
-        const tour = db.tours.find(
+        const tour = jobTours(id).find(
           (x) =>
             x.num === p.num &&
             (x.days === "Alla dagar" || x.days === cap(ds[dow(p.d)])),
         );
         const v = {
           ...p,
+          jobId: id,
           vakt: p.num,
           t: tour?.id ?? -1,
           code: p.code || "AR",
@@ -997,7 +1014,7 @@ function preview() {
           " tolkade rader. Om rast saknas används turens rast eller 0 min.</div>";
       const existing = importRows.filter((p) => !p.ok).length;
       show(
-        "Granska tolkningen",
+        "Granska tolkningen" + suffix,
         intro +
           warnings +
           (existing
@@ -1079,6 +1096,18 @@ document.addEventListener("click", async (e) => {
   if (dashboardAction(action, s, n)) return;
   if (action.startsWith("backup-")) return handleBackup(action, n);
   switch (action) {
+    case "newJob":
+      return addJob();
+    case "jobTask": {
+      const [task, arg] = d.split("|");
+      return jobTask(task, arg, n);
+    }
+    case "monthMenu":
+      return monthMenu();
+    case "clearMonth":
+      return jobTask("clear");
+    case "doClear":
+      return clearMonth(n, d);
     case "jump": {
       const section = document.getElementById(s);
       section.tabIndex = -1;
@@ -1091,7 +1120,7 @@ document.addEventListener("click", async (e) => {
     case "copy-rates":
       return copyRates();
     case "usual":
-      return showUsual();
+      return jobTask("usual");
     case "trip":
       return showTravel(p);
     case "pdf":
@@ -1209,7 +1238,7 @@ document.addEventListener("click", async (e) => {
       break;
 
     case "new":
-      return editPass(null, false, s);
+      return jobTask("pass", s);
     case "pass":
     case "calpass":
       return showPass(p);
@@ -1234,7 +1263,7 @@ document.addEventListener("click", async (e) => {
       return approve([p]);
     case "batch": {
       const batchYear = n || year;
-      const todo = inYear(batchYear).filter(pending);
+      const todo = inYear(batchYear).filter(visibleJob).filter(pending);
       const ready = todo.filter((p) => !checkPass(p));
       const flagged = todo.filter((p) => checkPass(p));
       return show(
@@ -1279,7 +1308,7 @@ document.addEventListener("click", async (e) => {
     }
     case "alerts": {
       const counts = new Map();
-      for (const p of db.passes.filter(pending)) {
+      for (const p of visiblePasses().filter(pending)) {
         const y = p.d.slice(0, 4);
         counts.set(y, (counts.get(y) || 0) + 1);
       }
@@ -1312,6 +1341,7 @@ document.addEventListener("click", async (e) => {
         )
       )
         return notify("Posten används i ett låst år.");
+      if (!tab && s === "new") return jobTask("tour");
       return editReg(s, action === "dup");
     case "delreg":
       return ask(
@@ -1328,7 +1358,7 @@ document.addEventListener("click", async (e) => {
         ),
       );
     case "import":
-      return preview();
+      return jobTask("import");
     case "backup":
       return location.assign("/api/backup");
     case "logout":
@@ -1371,6 +1401,7 @@ document.addEventListener("change", (e) => {
     t.form.elements.d.value = t.value;
     calc();
   }
+  if (t.name === "jobFilter") return pickJob(+t.value);
   if (t.name === "filter") {
     filter = +t.value;
     render();
@@ -1383,7 +1414,7 @@ document.addEventListener("change", (e) => {
     t = t.form.elements.t;
   if (t.name === "t") {
     let f = t.form.elements,
-      r = db.tours.find((x) => x.id == t.value);
+      r = jobTours(+t.form.dataset.job).find((x) => x.id == t.value);
     if (!r && f.start.value === "00:00" && f.end.value === "00:00") {
       f.start.value = "08:00";
       f.end.value = "16:30";
@@ -1399,7 +1430,11 @@ document.addEventListener("submit", (e) => {
     type = f.dataset.form,
     id = f.dataset.id,
     v = Object.fromEntries(new FormData(f)),
-    fail = (t) => ($("#err").textContent = t);
+    fail = (t) =>
+      f.querySelector("#err")
+        ? (f.querySelector("#err").textContent = t)
+        : notify(t);
+  if (type === "newJob") return createJob(v.profile, fail);
   if (type === "backup-settings")
     return backupAction(() =>
       saveBackup({
@@ -1436,6 +1471,13 @@ document.addEventListener("submit", (e) => {
   }
   if (type === "rule") return saveRule(v, id, fail);
   if (type === "profile" || type === "usual") {
+    const owner = +f.dataset.job;
+    const job = jobSettings(owner);
+    if (!job) return fail("Jobbet saknas.");
+    if (type === "profile") {
+      v.profile = v.profile.trim();
+      if (!uniqueJob(v.profile, owner)) return fail("Ange ett unikt jobbnamn.");
+    }
     const {
       profile,
       company,
@@ -1447,7 +1489,7 @@ document.addEventListener("submit", (e) => {
     return update(
       type === "profile" ? "Profilen har sparats." : "Resorna har räknats om.",
       () =>
-        Object.assign(db, {
+        Object.assign(job, {
           ...(type === "profile" ? { profile, company } : {}),
           allowance,
           serviceDefault,
@@ -1457,9 +1499,9 @@ document.addEventListener("submit", (e) => {
     );
   }
   if (type === "batch") {
-    let a = inYear(id).filter(
-      (p) => pending(p) && !checkPass(p) && v["p" + p.id],
-    );
+    let a = inYear(id)
+      .filter(visibleJob)
+      .filter((p) => pending(p) && !checkPass(p) && v["p" + p.id]);
     return a.length ? approve(a) : fail("Markera minst ett pass.");
   }
   if (type === "import") {
@@ -1478,6 +1520,10 @@ document.addEventListener("submit", (e) => {
         db.passes.push({ ...p, id: nextId(db.passes) }),
       ),
     );
+  }
+  if (type === "pass" || (type === "reg" && !tab)) {
+    v.jobId = +f.dataset.job;
+    if (!jobSettings(v.jobId)) return fail("Välj jobb.");
   }
   const original = type === "pass" && id ? find(id) : null;
   if (type === "pass" && off(v)) {
@@ -1502,12 +1548,19 @@ document.addEventListener("submit", (e) => {
     v.num = v.num.trim().toUpperCase();
     v.name = v.name.trim();
     if (!v.name || !v.num) return fail("Fyll i båda fälten.");
-    if (register().some((x) => x.num === v.num && (id === "" || x.id != id)))
+    if (
+      register().some(
+        (x) =>
+          (tab || jobId(x) === v.jobId) &&
+          x.num === v.num &&
+          (id === "" || x.id != id),
+      )
+    )
       return fail("Numret eller koden används redan.");
     if (!tab) {
       v.travel = {};
       const original = register().find((x) => x.id == id)?.travel ?? {};
-      const defaults = tourDefaults();
+      const defaults = tourDefaults(null, v.jobId);
       for (const input of f.querySelectorAll(".travel-fields [name]")) {
         const key = input.name;
         if (key in original || v[key] !== (defaults[key] ?? ""))
@@ -1553,7 +1606,7 @@ document.addEventListener("submit", (e) => {
       v.travel = null;
     }
     if (original && v.t !== original.t)
-      v.vakt = db.tours.find((t) => t.id === v.t)?.num || "";
+      v.vakt = jobTours(v.jobId).find((t) => t.id === v.t)?.num || "";
     if (
       overlap(
         v,

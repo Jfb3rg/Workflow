@@ -184,6 +184,8 @@ def manage_backups():
             elif action == "check":
                 copies.check(data.get("target"))
                 return jsonify(ok=True)
+            elif action == "clearMonth":
+                return jsonify(copies.clear_month(data.get("month"), data.get("jobId"), data.get("rev")))
             elif action == "create":
                 copies.create()
             else:

@@ -1362,3 +1362,79 @@ body {
 #inkorg .sumhead {
   flex-wrap: wrap;
 }
+
+.topbar .frame.jobBar {
+  height: auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 0 10px;
+  color: var(--gray);
+}
+.jobBar .field {
+  min-width: 0;
+  max-width: min(320px, 55vw);
+}
+.jobBar select {
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 36px;
+  padding-block: 6px;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.jobBar .link {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 14px;
+}
+@media (min-width: 930px) {
+  .navItem[data-a="inbox"],
+  .legend button[data-a="inbox"] {
+    display: none;
+  }
+}
+@media (max-width: 440px) {
+  .calTop {
+    flex-wrap: wrap;
+  }
+  .monthNav .icon.small {
+    width: 27px;
+  }
+  .topbar .frame.jobBar {
+    gap: 6px;
+  }
+}
+.jobMarks,
+.jobKey,
+.jobKey button {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.jobMark {
+  background: var(--job-color);
+  border-radius: 3px;
+  width: 12px;
+  height: 5px;
+  flex-shrink: 0;
+}
+.jobMarks {
+  margin-top: 3px;
+  overflow: hidden;
+}
+.jobKey {
+  gap: 3px 16px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.jobKey button {
+  color: var(--gray);
+  font-size: 13px;
+  min-width: 0;
+  min-height: 30px;
+  gap: 6px;
+}
+.jobKey span {
+  overflow-wrap: anywhere;
+}

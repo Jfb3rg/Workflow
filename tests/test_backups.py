@@ -169,3 +169,69 @@ class BackupTests(unittest.TestCase):
         with closing(sqlite3.connect(self.path)) as db, db:
             db.execute("UPDATE state SET body='null'")
         self.assertIsNone(self.manager.create(True, self.now))
+
+    def seed_jobs(self):
+        def row(i, day, **kwargs):
+            return dict(id=i, d=day, start="18:00", end="07:00", code="AR", **kwargs)
+
+        self.data.update(
+            jobs=[{"id": 2, "profile": "Andra jobbet"}],
+            tours=[{"id": 1}, {"id": 2, "jobId": 2}],
+            passes=[
+                row(1, "2027-01-31"),
+                row(2, "2027-02-01"),
+                row(3, "2027-01-25", jobId=2),
+                row(4, "2026-01-08"),
+            ],
+        )
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("UPDATE state SET body=?", (json.dumps(self.data),))
+
+    def test_clear_is_scoped_and_recoverable(self):
+        self.seed_jobs()
+        m = self.manager
+        self.mounted = True
+        self.config("external", False)
+        result = m.clear_month("2027-01", 1, 1)
+        self.assertEqual(result["removed"], 1)
+        self.assertEqual(read_state(m.file("external", result["safety"])), self.data)
+        self.assertEqual(
+            json.loads(self.current()[1]),
+            {**self.data, "passes": self.data["passes"][1:]},
+        )
+        self.assertEqual(m.status()["files"][0]["kind"], "clear")
+
+    def test_clear_rejects_missing_job_closed_year_and_stale_input(self):
+        self.seed_jobs()
+        for args in [
+            ("2026-01", 1, 1),
+            ("2027-01", None, 1),
+            ("2027-01", 0, 1),
+            ("2027-01", 3, 1),
+            ("2027-01", 2, 0),
+            ("2027-1", 1, 1),
+            ("2027-02", 2, 1),
+        ]:
+            with self.subTest(args=args), self.assertRaises(BackupError):
+                self.manager.clear_month(*args)
+        self.assertEqual(self.current()[0], 1)
+        self.assertFalse(self.manager.status()["files"])
+
+    def test_clear_never_overwrites_a_concurrent_change_or_skips_backup(self):
+        self.seed_jobs()
+        m = self.manager
+        with patch.object(m, "store", side_effect=OSError), self.assertRaises(OSError):
+            m.clear_month("2027-01", 2, 1)
+        self.assertEqual(self.current()[0], 1)
+        store = m.store
+
+        def intervening(*args):
+            name = store(*args)
+            self.edit()
+            return name
+
+        with patch.object(m, "store", side_effect=intervening), self.assertRaises(
+            BackupError
+        ):
+            m.clear_month("2027-01", 2, 1)
+        self.assertEqual(json.loads(self.current()[1]), {**self.data, "profile": "Ny"})
