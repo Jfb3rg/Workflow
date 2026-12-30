@@ -1349,3 +1349,16 @@ body {
   margin: 4px 0;
   overflow-wrap: anywhere;
 }
+
+.timeLines > div {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.timeLines small {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.55;
+}
+#inkorg .sumhead {
+  flex-wrap: wrap;
+}

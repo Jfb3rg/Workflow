@@ -52,7 +52,7 @@ with sync_playwright() as pw, TemporaryDirectory() as out:
     fill("back", "06:00")
     fill("homeKm", "51")
     fill("baseKm", "60")
-    select("extra", "yes")
+    assert not page.locator("[name=extra]").count()
     select("meals", "none")
     select("lodging", "none")
     save()
@@ -113,7 +113,7 @@ with sync_playwright() as pw, TemporaryDirectory() as out:
     fill("km", "32")
     save()
     assert page.evaluate(
-        "annualReport().estimatedTrips===600 && annualReport().trips===0"
+        "annualReport().estimatedTrips===0 && annualReport().trips===600"
     )
     with page.expect_download() as download:
         click("pdf")
@@ -122,7 +122,7 @@ with sync_playwright() as pw, TemporaryDirectory() as out:
     assert "Uppskattat" in text and "600,00" in text and "320,00" in text
     click("usual")
     select("method", "missing")
-    page.check("[name=truckNights]")
+    assert not page.locator("[name=truckNights]").count()
     save()
     page.reload()
     page.wait_for_selector(".hero")
@@ -142,6 +142,18 @@ with sync_playwright() as pw, TemporaryDirectory() as out:
         and "320,00" in text
         and "18:00" in text
     )
+    page.evaluate(
+        """() => {
+      db.tours=[{id:1,name:"Exempel",num:"001",travel:{extra:"no"}}];
+      db.passes.push({...find(1),id:3,d:"2026-01-04",t:1});
+      render()
+    }"""
+    )
+    with page.expect_download() as download:
+        click("pdf")
+    download.value.save_as(doc)
+    text = check_output(["pdftotext", "-layout", doc, "-"]).decode()
+    assert "900,00" in text and "300,00" in text and "tidigare Nej" in text
     assert not errors, errors
     browser.close()
     print("Resor och PDF OK")

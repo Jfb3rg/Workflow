@@ -68,7 +68,6 @@ test("Kontroller vid gränsvärden och saknade uppgifter", () => {
     { back: "07:10" },
     { meals: "free" },
     { allowance: "taxFree" },
-    { extra: "" },
   ])
     assert.equal(calc(o).service.total, 0);
   assert.equal(calc({ saved: "119" }).commute.total, 0);
@@ -224,8 +223,8 @@ test("Redan godkänd januari räknas direkt, med separata villkor för 2.1 och 2
   assert.equal(first.pending, 0);
   assert.equal(first.missingKm, 4);
   assert.equal(first.nights, 2);
-  assert.equal(first.estimatedTrips, 600);
-  assert.equal(first.trips, 0);
+  assert.equal(first.estimatedTrips, 0);
+  assert.equal(first.trips, 600);
   init(2026, { passes, commute: { km: "32" } });
   assert.equal(report().estimatedGross, 640);
   assert.equal(report().gross, 0);
@@ -233,7 +232,7 @@ test("Redan godkänd januari räknas direkt, med separata villkor för 2.1 och 2
   assert.equal(report().trips, 600);
   init(2026, { passes, commute: { legs: "2", km: "32", method: "missing" } });
   assert.equal(report().gross, 640);
-  assert.equal(report().trips, 0);
+  assert.equal(report().trips, 600);
   init(2026, {
     passes,
     truckNights: { 2026: true },
@@ -248,7 +247,7 @@ test("Redan godkänd januari räknas direkt, med separata villkor för 2.1 och 2
   assert.ok(passes.every((pass) => !pass.travel));
 });
 
-test("Egna avvikelser, ändrade pass och korta avstånd går före nattprofilen", () => {
+test("Egna avvikelser, ändrade pass och korta avstånd hanteras separat", () => {
   const options = {
     truckNights: { 2026: true },
     commute: { legs: "2", km: "32", method: "missing" },
@@ -277,24 +276,25 @@ test("Egna avvikelser, ändrade pass och korta avstånd går före nattprofilen"
   });
   const a = report();
   assert.equal(a.trips, 0);
-  assert.equal(a.estimatedTrips, 0);
+  assert.equal(a.estimatedTrips, 300);
+  assert.equal(a.scheduledTrips, 300);
   assert.equal(a.items[0].commute.total, 0);
   assert.equal(a.items[1].commute.total, 0);
   assert.equal(a.items[1].service.state, "gold");
   assert.equal(a.items[2].commute.total, 160);
 });
 
-test("Turens tomma uppgifter ärver resvägen. Årsval och egna villkor respekteras", () => {
+test("Turens tomma uppgifter ärver resvägen. Gammalt årsval stoppar inte 2.2", () => {
   const params = {
     passes: [{ ...p, t: 1 }],
     tours: [{ id: 1, travel: { km: "", legs: "2", method: "" } }],
     commute: { method: "missing", km: "32" },
-    truckNights: { 2027: true },
+    truckNights: { 2026: false },
   };
   init(2026, params);
   assert.equal(report().gross, 160);
-  assert.equal(report().trips, 0);
-  assert.equal(report().estimatedTrips, 300);
+  assert.equal(report().trips, 300);
+  assert.equal(report().estimatedTrips, 0);
   init(2026, {
     ...params,
     truckNights: { 2026: true },
@@ -303,4 +303,33 @@ test("Turens tomma uppgifter ärver resvägen. Årsval och egna villkor respekte
   assert.equal(report().trips, 0);
   assert.equal(calc({ km: "4", saved: "" }).commute.state, "red");
   assert.equal(calc({ homeKm: "0" }).service.state, "red");
+});
+
+test("Hela januari beräknas utan kryssruta. Tidigare Nej visas separat", () => {
+  const passes = Array.from({ length: 10 }, (_, i) => ({
+    ...p,
+    id: i + 1,
+    d: "2026-01-" + String(i + 1).padStart(2, "0"),
+    t: i > 1 ? 1 : -1,
+  }));
+  passes[9].travel = { ...v, extra: "no" };
+  const tours = [{ id: 1, travel: { extra: "no", service: "yes" } }];
+  for (const truckNights of [undefined, { 2026: false }, { 2026: true }]) {
+    init(2026, { passes, tours, truckNights });
+    const a = report();
+    assert.equal(a.months[0].nights, 10);
+    assert.equal(a.months[0].scheduledTrips, 3000);
+    assert.equal(a.scheduledTrips, 3000);
+    assert.equal(a.trips, 600);
+    assert.equal(a.estimatedTrips, 2400);
+    assert.equal(a.pending, 0);
+    assert.equal(a.months[1].scheduledTrips, 0);
+    assert.equal(passes[9].travel.extra, "no");
+  }
+  assert.equal(calc({ extra: "" }).service.total, 300);
+  assert.equal(
+    calc({ extra: "no", service: "no" }).service.estimate,
+    undefined,
+  );
+  assert.equal(calc({ extra: "no", baseKm: "25" }).service.estimate, undefined);
 });

@@ -16,7 +16,7 @@ function checkPass(p) {
       return "Annan veckodag";
     if (t.start !== p.start) return "Ändrad starttid";
     if (t.end !== p.end) return "Ändrad sluttid";
-    if (t.rest !== p.rest) return "Ändrad rast";
+    if (t.rest !== breakMinutes(p)) return "Ändrad rast";
   }
   if (overtime(p) > 0) return "Övertid";
   return "";
@@ -181,6 +181,51 @@ function agenda(queue) {
  <div class="calLinks">${B("today", "I dag", "", "link")}${B("go:1", "Filter och lista", "list-filter", "link")}${B("new", "Nytt pass", "plus", "link")}</div>
  </section>`;
 }
+function showMonthTime(tab) {
+  const month = inYear().filter((p) => ym(p.d) === ym(selected));
+  const rows = tab
+    ? month.filter(isLeave)
+    : month.filter((p) => p.done && breakMinutes(p) > 0);
+  const title = tab
+    ? rows.length + (rows.length === 1 ? " ledig dag" : " lediga dagar")
+    : "Rast · " + hrs(sum(rows, breakMinutes));
+  const lines = rows
+    .map((p) => {
+      if (tab) return "<div>" + esc(fmt(p.d)) + "</div>";
+      const detail = sourceActive(p)
+        ? p.blocks
+            .filter((b) => b.code === "RA")
+            .map(
+              (b) =>
+                esc(b.start + "–" + b.end) + " (" + esc(b.minutes) + " min)",
+            )
+            .join("<br>")
+        : "Rast angiven på passet";
+      return (
+        '<div><div class="between"><b>' +
+        esc(fmt(p.d)) +
+        "</b><b>" +
+        hrs(breakMinutes(p)) +
+        "</b></div><small>" +
+        detail +
+        "</small></div>"
+      );
+    })
+    .join("");
+  show(
+    cap(ms[mon(selected)]) + " " + year,
+    seg("timeTab", ["Rast", "Ledig"], tab) +
+      "<h3>" +
+      title +
+      "</h3><small>" +
+      (tab
+        ? "Inget nytt pass. Lediga dagar ger inga timmar eller resor."
+        : "Rast på bekräftade pass, sorterad efter passets startdatum.") +
+      '</small><div class="timeLines">' +
+      lines +
+      "</div>",
+  );
+}
 function monthAmounts(a) {
   const m = a.months[mon(selected)];
   if (!m?.work) return "";
@@ -188,7 +233,7 @@ function monthAmounts(a) {
     return B("go:3", "Kontrollera årets belopp", "route", "lastEdit");
   return `<div class="monthAmounts">
     <div><small>2.1 · Till jobbet</small><b>${shownAmount(m, false)}</b><small>${m.missingKm ? "Km saknas för " + m.missingKm + " pass" : "Före årsgränsen"}</small></div>
-    <div><small>2.2 · Nattjobb</small><b>${shownAmount(m, true)}</b><small>${m.nights == null ? "Tjänsteresor" : m.nights + " pass 00–06"}</small></div>
+    <div><small>2.2 · Nattjobb</small><b>${shownAmount(m, true)}</b><small>${m.nights == null ? "Tjänsteresor" : m.nights + " pass 00–06 · schablon"}</small></div>
     </div>${locked(selected) ? "" : B("usual", m.missingKm ? "Ange resväg i Mina resor" : "Mina resor", "route", "lastEdit")}`;
 }
 function inboxPanel({ list, checks, ready, done, trips }, report) {
@@ -226,9 +271,9 @@ function inboxPanel({ list, checks, ready, done, trips }, report) {
  ${count ? '<div class="needs">' + needs + review + "</div>" : !ready.length && !estimates ? '<p class="caughtUp">' + I("circle-check") + " Inget att granska i " + ms[mon(selected)] + ".</p>" : ""}
  ${readyGroup}
  ${undo ? B("undo", "Ångra senaste ändring", "undo-2", "lastEdit") : ""}
- <div class="sum"><div class="sumhead"><h3>${title}</h3>${B("metric:1", "Alla pass", "", "")}</div>
+ <div class="sum"><div class="sumhead"><h3>${title}</h3><div class="flex">${B("timeTab:1", "Ledig", "", "")}${B("metric:1", "Alla pass", "", "")}</div></div>
  ${B("metric:0", `<b>${done.length} av ${list.length}</b> pass bekräftade<span class="meter" aria-hidden="true"><i style="width:${(100 * done.length) / (list.length || 1)}%"></i></span>`, "", "counter")}
- <div class="totals">${B("metric:0", "Bekräftad tid<b>" + hrs(sum(done, dur)) + "</b>", "", "")}${B("metric:2", "Nattpass<b>" + list.filter(night).length + "</b>", "", "")}${B("metric:3", "Rast<b>" + hrs(sum(done, (p) => p.rest)) + "</b>", "", "")}</div>
+ <div class="totals">${B("metric:0", "Bekräftad tid<b>" + hrs(sum(done, dur)) + "</b>", "", "")}${B("metric:2", "Nattpass<b>" + list.filter(night).length + "</b>", "", "")}${B("metric:3", "Rast<b>" + hrs(sum(done, breakMinutes)) + "</b>", "", "")}</div>
  ${monthAmounts(report)}</div>
  </section>`;
 }

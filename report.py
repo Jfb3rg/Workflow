@@ -75,15 +75,36 @@ def create_report(a):
             f"Årsgräns {money(a['threshold'])}. Möjligt avdrag efter gränsen {money(a['net'])}."
         )
         y -= 8
-        line("2.2   Tjänsteresor     " + money(a["trips"]), 14, accent, True)
-        line("Ökade levnadskostnader och egen logi vid inrikesresor.")
-        for key, label in [("estimatedGross", "2.1"), ("estimatedTrips", "2.2")]:
-            if a.get(key):
+        line(
+            "2.2   Tjänsteresor     " + money(a.get("scheduledTrips", a["trips"])),
+            14,
+            accent,
+            True,
+        )
+        if "scheduledTrips" in a:
+            line(
+                "Schablon från schemat. Kontrollera ökade utgifter och avstånd före deklaration."
+            )
+            if a.get("estimatedTrips"):
                 line(
-                    f"{label} uppskattat utöver underlaget {money(a[key])}. Villkor saknas.",
+                    f"Varav {money(a['estimatedTrips'])} med tidigare Nej. Exklusive de passen {money(a['trips'])}.",
                     10,
                     muted,
                 )
+        else:
+            line("Ökade levnadskostnader och egen logi vid inrikesresor.")
+        if a.get("estimatedGross"):
+            line(
+                f"2.1 uppskattat utöver underlaget {money(a['estimatedGross'])}. Villkor saknas.",
+                10,
+                muted,
+            )
+        if "scheduledTrips" not in a and a.get("estimatedTrips"):
+            line(
+                f"2.2 uppskattat utöver underlaget {money(a['estimatedTrips'])}. Villkor saknas.",
+                10,
+                muted,
+            )
         if a.get("missingKm"):
             line(f"Avstånd till jobbet saknas för {a['missingKm']} pass.", 10, muted)
     rule = a.get("rule")
@@ -107,13 +128,26 @@ def create_report(a):
                 m["name"],
                 f"{h} h {mins:02} min",
                 money(m["gross"]),
-                money(m["trips"]),
+                money(m.get("scheduledTrips", m["trips"])),
                 m["pending"],
             ]
         for x, val in zip([40, 235, 355, 470, 554], cols):
             write(x, val, 10, accent if m is None else ink, m is None, x > 40)
         y -= 20
-        if m and (m.get("estimatedGross") or m.get("estimatedTrips")):
+        if m and "scheduledTrips" in m:
+            if m.get("estimatedGross"):
+                line(
+                    f"Uppskattat utöver underlaget    2.1  {money(m['estimatedGross'])}",
+                    9,
+                    muted,
+                )
+            if m.get("estimatedTrips"):
+                line(
+                    f"2.2    Varav {money(m['estimatedTrips'])} med tidigare Nej.",
+                    9,
+                    muted,
+                )
+        elif m and (m.get("estimatedGross") or m.get("estimatedTrips")):
             line(
                 f"Uppskattat utöver underlaget    2.1  {money(m['estimatedGross'])}    2.2  {money(m['estimatedTrips'])}",
                 9,
@@ -175,8 +209,15 @@ def create_report(a):
                     muted,
                 )
         for label, item in [("2.1", row["commute"]), ("2.2", row["service"])]:
+            status = (
+                "Endast schemabelopp"
+                if label == "2.2"
+                and "scheduledTrips" in a
+                and item["state"] == "estimate"
+                else statuses[item["state"]]
+            )
             line(
-                f"{label}   {statuses[item['state']]} · {money(item.get('estimate',item['total']))} · {item['reason']}",
+                f"{label}   {status} · {money(item.get('estimate',item['total']))} · {item['reason']}",
                 10,
             )
         y -= 12

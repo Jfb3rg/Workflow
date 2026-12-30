@@ -47,7 +47,7 @@ function commuteCost(v, rates, multiple) {
   return decision("green", test + " · " + formula, moneyRound(amount));
 }
 
-function serviceCost(v, rates, p, truckNights) {
+function serviceCost(v, rates, p) {
   if (v.service === "no") return skipped("Ingen tjänsteresa");
   if (v.service !== "yes")
     return review("Kontrollera om turen är en inrikes tjänsteresa.");
@@ -76,29 +76,20 @@ function serviceCost(v, rates, p, truckNights) {
     return review("Kontrollera utbetalt traktamente separat.");
   if (v.meals && v.meals !== "none")
     return review("Kontrollera fria måltider och eventuell minskning.");
-  if (v.extra === "no") return excluded("Villkoren för ökade utgifter saknas.");
 
   const first = from < 720 ? rates.day : rates.half;
   const last = to > 1440 + 1140 ? rates.day : rates.half;
   const formula = "Avresa " + first + " kr + hemkomst " + last + " kr";
-  const specified =
-    positive(v.homeKm) &&
-    positive(v.baseKm) &&
-    v.extra === "yes" &&
-    v.meals === "none";
-  const regular =
-    truckNights &&
-    ["AR", "ÖT"].includes(p.code) &&
-    v.depart === p.start &&
-    v.back === p.end;
-  if (!specified && !regular) {
-    if (v.lodging && v.lodging !== "none")
-      return review("Kontrollera resan och egen logikostnad.");
+  // Räkna schemats schablon utan krav på profilval. Behåll ett äldre
+  // uttryckligt nej separat så att det inte blir ett avdragsyrkande.
+  if (v.extra === "no") {
     return estimate(
-      formula + " · nattvillkor saknas i Mina resor.",
+      formula + " · tidigare Nej, endast schemabelopp.",
       first + last,
     );
   }
+  if (!["AR", "ÖT"].includes(p.code) && v.extra !== "yes")
+    return review("Kontrollera tjänsteresan för den egna schemakoden.");
   let lodging = 0;
   if (v.lodging === "actual" && positive(v.cost)) lodging = moneyRound(+v.cost);
   else if (v.lodging === "flat") lodging = rates.night;
@@ -106,14 +97,12 @@ function serviceCost(v, rates, p, truckNights) {
     return review("Kontrollera egen logikostnad.");
   return decision(
     "green",
-    formula +
-      (lodging ? " + logi " + lodging + " kr" : "") +
-      (specified ? "" : " · nattvillkor enligt Mina resor"),
+    formula + (lodging ? " + logi " + lodging + " kr" : ""),
     moneyRound(first + last + lodging),
   );
 }
 
-function travelResult(p, v, now, multiple = false, truckNights = false) {
+function travelResult(p, v, now, multiple = false) {
   const both = (r) => ({ commute: r, service: r });
   if (off(p) || dur(p) <= 0) return both(skipped("Ledighet eller frånvaro"));
   const rates = usableRates(p.d.slice(0, 4));
@@ -127,6 +116,6 @@ function travelResult(p, v, now, multiple = false, truckNights = false) {
   if (!v) return both(review("Bekräfta vilka resor du gjorde."));
   return {
     commute: commuteCost(v, rates, multiple),
-    service: serviceCost(v, rates, p, truckNights),
+    service: serviceCost(v, rates, p),
   };
 }

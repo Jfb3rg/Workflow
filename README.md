@@ -74,6 +74,8 @@ Under **Schema** kan du bläddra mellan månader, växla till vecka och trycka p
 
 Kontrollera passen under **Visa lista**. Om de stämmer kan du bekräfta alla i den gruppen med ett tryck. Du kan ångra senaste ändringen i inkorgen så länge fliken är öppen. När du bekräftar passen räknas resorna ut direkt. I inkorgen visas månadens belopp för 2.1 och 2.2.
 
+Tryck på **Rast** för att se rasterna per bekräftat pass. För importerade pass visas klockslagen från raderna märkta Ra. Manuella och korrigerade pass använder angivna rastminuter. Fliken **Ledig** visar lediga dagar separat. De ger ingen rast, arbetstid eller resa.
+
 ## Skatteregler för ett nytt år
 
 Öppna **Inställningar → Skatteregler → Lägg till inkomstår**. Välj exempelvis 2028. Skriv in beloppen eller välj **Kopiera föregående års belopp**. Kontrollera milersättning, årsgräns, hel dag, halv dag och nattschablon mot Skatteverket. Lägg gärna in årets HTTPS-länkar, en per rad.
@@ -89,11 +91,11 @@ Markera att du kontrollerat beloppen och villkoren och välj **Spara år**. Om r
 
 **2.1 Till och från jobbet** gäller resan mellan hemmet och arbetsplatsen. Ange kortaste vägen i kilometer enkel väg. En tur och retur räknas en gång per pass även över midnatt. Resvägen används för alla öppna år. För egen bil kan du välja att bara se en uppskattad kostnad. Välj rätt villkor för tidsvinst eller saknad kollektivtrafik för att ta med beloppet i underlaget. Kontrollera tidsvinsten per skift. För kollektivtrafik anger du kostnaden per pass utan att dubbelräkna biljetter. Månadssumman visas före årsgränsen. Årsgränsen dras en gång i årsberäkningen.
 
-**2.2 Nattjobb med lastbil** utgår från passets start och slut med inrikes resa och inget traktamente som förval. En resa som omfattar hela natten 00–06 får en uppskattning enligt avrese- och hemkomsttid. För att ta med vanliga nattkörningar i årsunderlaget bekräftar du för valt år att villkoren i **Mina resor** gäller. Ingen logikostnad läggs till automatiskt. Kalenderns markering för nattarbete omfattar även kortare nattpass.
+**2.2 Nattjobb med lastbil** räknas automatiskt när ett godkänt pass täcker hela natten 00–06. Passets start och slut används för avresa och återkomst. Inrikes resa och inget traktamente är förvalda. Ingen logi läggs till automatiskt. Ett tidigare Nej till ökade utgifter visas separat i årsunderlaget och PDF-filen. Schablonen är preliminär. Kontrollera avstånd och ökade utgifter före deklaration.
 
 **Undantag** kan du ange på en sparad tur eller under **Ändra resor för passet**. Ett eget val på passet går först, därefter turen och sedan profilen. Vid ändring av ett pass med egna reseuppgifter behöver du kontrollera dem på nytt. Frånvaro som TB, KO och SJ ger inga resebelopp. Pass över årsskiftet, flera pass samma dag, fria måltider och traktamente kan kräva särskild bedömning.
 
-**Årsunderlag** visar hur beloppen räknats ut. Uppskattningar visas separat och ingår inte i avdraget. Välj **Hämta PDF** för ett preliminärt underlag med månadsbelopp, beräkningar per arbetspass och klickbara källor. Du kan låsa avslutade år. Låsta belopp sparas tills du låser upp året igen.
+**Årsunderlag** visar hur beloppen räknats ut. En uppskattad bilkostnad utan angivet bilvillkor visas separat. Välj **Hämta PDF** för ett preliminärt underlag med månadsbelopp, beräkningar per arbetspass och klickbara källor. Du kan låsa avslutade år. Låsta belopp sparas tills du låser upp året igen.
 
 ### Källor
 

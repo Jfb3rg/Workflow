@@ -62,16 +62,18 @@ let now = stockholmNow(),
 const shiftEnd = (p) => (p.end < p.start ? add(p.d, 1) : p.d) + "T" + p.end,
   tm = (t) => +t.slice(0, 2) * 60 + +t.slice(3),
   atNight = (p) => p.end < p.start || p.start < "06:00" || p.end > "22:00",
+  isLeave = (p) => !!p.freeDay || p.code === "LE",
+  off = (p) => isLeave(p) || ["SE", "SJ", "KO", "TB"].includes(p.code),
   night = (p) =>
-    sourceActive(p)
+    !off(p) &&
+    (sourceActive(p)
       ? p.blocks.some((b) => ["AR", "ÖT"].includes(b.code) && atNight(b))
-      : !off(p) && atNight(p),
-  off = (p) => ["SE", "SJ", "LE", "KO", "TB"].includes(p.code),
+      : atNight(p)),
   dur = (p) =>
-    sourceActive(p)
-      ? p.work
-      : off(p)
-        ? 0
+    off(p)
+      ? 0
+      : sourceActive(p)
+        ? p.work
         : ((tm(p.end) - tm(p.start) + 1440) % 1440) - p.rest,
   hrs = (n) =>
     Math.floor(n / 60) + " h" + (n % 60 ? " " + (n % 60) + " min" : ""),
@@ -272,7 +274,8 @@ function refreshShift() {
 }
 function yearOverview(report) {
   const available = report.net != null;
-  const total = available ? cash(moneyRound(report.net + report.trips)) : "–";
+  const trips = report.scheduledTrips ?? report.trips;
+  const total = available ? cash(moneyRound(report.net + trips)) : "–";
   const detail = report.missing
     ? "Låst årsunderlag saknas"
     : !available
@@ -294,9 +297,9 @@ function yearOverview(report) {
     .join("");
   return `<section class="hero">
     <div class="summary">
-      <div class="between"><span>Preliminärt avdrag</span>${B("year", year + I("chevron-down"), "", "year")}</div>
-      ${B("go:3", `<strong>${total}</strong>${I("arrow-up-right")}<span>${detail}</span>`, "", "amount", 'aria-label="Öppna deklarationen, preliminärt avdrag ' + total + ". " + detail + '"')}
-      ${available ? `<div class="split"><div>2.1 Arbetsresor<b>${cash(Number(report.net))}</b><small>${cash(report.gross)} före årsgränsen</small></div><div>2.2 Tjänsteresor<b>${cash(Number(report.trips))}</b>${report.estimatedTrips ? "<small>+ " + cash(report.estimatedTrips) + " uppskattat</small>" : ""}</div></div>` : B("go:3", "Visa underlag", "file-text", "link")}
+      <div class="between"><span>Preliminärt underlag</span>${B("year", year + I("chevron-down"), "", "year")}</div>
+      ${B("go:3", `<strong>${total}</strong>${I("arrow-up-right")}<span>${detail}</span>`, "", "amount", 'aria-label="Öppna deklarationen, preliminärt underlag ' + total + ". " + detail + '"')}
+      ${available ? `<div class="split"><div>2.1 Arbetsresor<b>${cash(Number(report.net))}</b><small>${cash(report.gross)} före årsgränsen</small></div><div>2.2 Tjänsteresor<b>${cash(Number(trips))}</b>${report.estimatedTrips ? "<small>" + (report.scheduledTrips == null ? "+ " + cash(report.estimatedTrips) + " uppskattat" : "Varav " + cash(report.estimatedTrips) + " endast i schemat") + "</small>" : ""}</div></div>` : B("go:3", "Visa underlag", "file-text", "link")}
     </div>
     ${
       report.missing
@@ -360,13 +363,13 @@ function calendar() {
       db.passes.filter(
         (p) =>
           [
-            true,
+            mode !== 2 || !isLeave(p),
             pending(p),
             night(p),
-            !p.freeDay && ["SJ", "LE", "SE"].some((c) => hasCode(p, c)),
+            !isLeave(p) && ["SJ", "LE", "SE"].some((c) => hasCode(p, c)),
             p.done && !off(p),
             overtime(p) > 0,
-            !!p.freeDay,
+            isLeave(p),
             hasCode(p, "TB"),
             hasCode(p, "KO"),
             hasCode(p, "SJ"),
@@ -417,14 +420,17 @@ function calendar() {
   grid += "</div>";
   const daylist = at(selected);
   const selectedCode = { 7: "TB", 8: "KO", 9: "SJ" }[filter];
-  const filterTotal = selectedCode
-    ? esc(codeLabel(selectedCode)) +
-      " · " +
-      list.length +
-      " poster · " +
-      hrs(sum(list, (p) => codeMinutes(p, selectedCode))) +
-      " med angivna tider"
-    : null;
+  const filterTotal =
+    filter === 6
+      ? "Ledig · " + list.length + (list.length === 1 ? " dag" : " dagar")
+      : selectedCode
+        ? esc(codeLabel(selectedCode)) +
+          " · " +
+          list.length +
+          " poster · " +
+          hrs(sum(list, (p) => codeMinutes(p, selectedCode))) +
+          " med angivna tider"
+        : null;
   return `<div class="stack calendar">
     <div class="between wrap cal-controls">
       <div class="flex">
@@ -459,7 +465,7 @@ function calendar() {
           ),
         )} bekräftat`
       }</div>
- ${list.some((p) => p.blocks || p.freeDay) ? '<details class="card pad"><summary>Summering för urvalet</summary>' + summaryBox(list) + "</details>" : ""}
+ ${list.some((p) => !isLeave(p) && p.blocks) ? '<details class="card pad"><summary>Summering för urvalet</summary>' + summaryBox(list) + "</details>" : ""}
  <section class="card">${mode === 2 ? '<div class="rows">' + rows(list) + "</div>" : grid}</section>
  ${mode === 2 ? "" : `<section class="card" id="daylist">${head(fmt(selected), B("new", "Nytt pass", "plus", "link"))}<div class="rows">${daylist.length ? daylist.map((p) => '<div class="between">' + row(p) + '<span class="desktop">' + status(p) + "</span></div>").join("") : '<p class="empty">Inga pass för den här dagen.</p>'}</div></section>`}</div>`;
 }
@@ -562,7 +568,7 @@ function showPass(p) {
     warning = pending(p) && checkPass(p);
   show(
     name(p),
-    `${warning ? '<div class="info gold">' + esc(warning) + (t ? " · Sparad tur " + esc(times(t)) + " · " + esc(t.rest) + " min rast" : "") + "</div>" : ""}<div class="between wrap"><b>${fmt(p.d)} ${p.d.slice(0, 4)}</b>${status(p)}</div><div class="info green stack"><h2>${times(p)}</h2><div>${p.freeDay ? "Inget nytt pass börjar den här dagen." : bankLeave(p) ? (p.vakt || tour(p) ? "Vakt " + number(p) : "") : off(p) ? "Frånvaro · " + number(p) : hrs(dur(p)) + " arbete · " + p.rest + " min rast · Vakt " + number(p)}</div>${timed(p) && p.end < p.start ? '<div class="flex">' + I("moon") + "Slutar " + fmt(add(p.d, 1)).toLowerCase() + "</div>" : ""}</div>
+    `${warning ? '<div class="info gold">' + esc(warning) + (t ? " · Sparad tur " + esc(times(t)) + " · " + esc(t.rest) + " min rast" : "") + "</div>" : ""}<div class="between wrap"><b>${fmt(p.d)} ${p.d.slice(0, 4)}</b>${status(p)}</div><div class="info green stack"><h2>${times(p)}</h2><div>${p.freeDay ? "Inget nytt pass börjar den här dagen." : bankLeave(p) ? (p.vakt || tour(p) ? "Vakt " + number(p) : "") : off(p) ? "Frånvaro · " + number(p) : hrs(dur(p)) + " arbete · " + breakMinutes(p) + " min rast · Vakt " + number(p)}</div>${timed(p) && p.end < p.start ? '<div class="flex">' + I("moon") + "Slutar " + fmt(add(p.d, 1)).toLowerCase() + "</div>" : ""}</div>
  ${leaveDetail(p)}${sourceLines(p)}${overtime(p) ? tag("Övertid " + overtime(p) + " min", "blue") : ""}${p.comment ? "<div>" + esc(p.comment) + "</div>" : ""}${!off(p) && !l ? B("trip:" + p.id, "Ändra resor för passet", "route", "link") : ""}${l ? "<p>Året är låst.</p>" : ""}`,
     l
       ? ""
@@ -777,7 +783,7 @@ const shortCode = (p) =>
         .join("+")
     : esc(p.code);
 const overtime = (p) =>
-  sourceActive(p) ? p.overtime : p.code === "ÖT" ? dur(p) : 0;
+  off(p) ? 0 : sourceActive(p) ? p.overtime : p.code === "ÖT" ? dur(p) : 0;
 function codeLabel(code) {
   return (
     db.codes.find((c) => c.num === code)?.name || { RA: "Rast" }[code] || code
@@ -816,19 +822,24 @@ function codeMinutes(p, code) {
   if (p.code !== code || !timed(p)) return 0;
   return (tm(p.end) - tm(p.start) + 1440) % 1440;
 }
+// Medvind anger varje rast separat. Ett korrigerat eller manuellt pass
+// använder antalet minuter som angavs för just det passet.
+function breakMinutes(p) {
+  if (off(p) || !(dur(p) > 0)) return 0;
+  if (!sourceActive(p)) return Number(p.rest) || 0;
+  if (!p.blocks.some((b) => ["AR", "ÖT"].includes(b.code))) return 0;
+  return codeMinutes(p, "RA");
+}
 function ledger(items) {
   const tally = (code) => sum(items, (p) => codeMinutes(p, code));
   return {
     work: sum(items, dur),
     ot: sum(items, overtime),
-    rest: sum(
-      items.filter((p) => !off(p)),
-      (p) => p.rest,
-    ),
+    rest: sum(items, breakMinutes),
     tb: tally("TB"),
     ko: tally("KO"),
     sj: tally("SJ"),
-    free: items.filter((p) => p.freeDay).length,
+    free: items.filter(isLeave).length,
     days: items.filter((p) => !off(p)).length,
   };
 }
@@ -836,9 +847,7 @@ function summaryBox(items, report) {
   const x = ledger(items);
   const line = (t, n) =>
     '<div class="between"><span>' + t + "</span><b>" + hrs(n) + "</b></div>";
-  const names = [x.days + " arbetspass", x.free ? x.free + " lediga dagar" : ""]
-    .filter(Boolean)
-    .join(" · ");
+  const names = x.days + " arbetspass";
   let html =
     '<div class="account"><b>' +
     names +
@@ -902,7 +911,7 @@ function importCard(p, i) {
   const extra = leaveDetail(p);
   const sub = p.freeDay
     ? ""
-    : `<small>${times(p)}${off(p) ? "" : " · " + hrs(dur(p)) + " arbete · " + p.rest + " min rast"}${overtime(p) ? " · " + overtime(p) + " min övertid" : ""}</small>`;
+    : `<small>${times(p)}${off(p) ? "" : " · " + hrs(dur(p)) + " arbete · " + breakMinutes(p) + " min rast"}${overtime(p) ? " · " + overtime(p) + " min övertid" : ""}</small>`;
   return `<article class="import-card"><label class="flex check"><input type="checkbox" name="p${i}" ${p.ok ? "checked" : "disabled"}><span class="grow">${esc(p.d)} · ${name(p)}${sub}${p.reason ? '<small class="review">' + esc(p.reason) + "</small>" : ""}${extra}</span></label>${sourceLines(p)}</article>`;
 }
 let importRows = [];
@@ -1016,13 +1025,16 @@ function recount() {
   );
   const b = modal.querySelector('[form="edit"]');
   b.disabled = !a.length;
+  const active = a.filter((p) => !isLeave(p));
   b.textContent = a.length
-    ? "Importera " +
-      a.length +
-      " " +
-      (a.some((p) => off(p)) ? "poster" : "pass") +
-      " · " +
-      hrs(sum(a, dur))
+    ? !active.length
+      ? "Importera lediga dagar"
+      : "Importera " +
+        active.length +
+        " " +
+        (active.some((p) => off(p)) ? "poster" : "pass") +
+        " · " +
+        hrs(sum(a, dur))
     : "Inga valda poster";
 }
 const ask = (t, sub, a, b) =>
@@ -1164,9 +1176,12 @@ document.addEventListener("click", async (e) => {
         .querySelector('[data-a="period:' + n + '"]')
         .focus({ preventScroll: true });
       return;
+    case "timeTab":
+      return showMonthTime(n);
     case "metric":
+      if (n === 3) return showMonthTime(0);
       mode = 2;
-      filter = [4, 0, 2, 4][n];
+      filter = [4, 0, 2][n];
       return go(1);
     case "mode":
       mode = n;
@@ -1427,7 +1442,6 @@ document.addEventListener("submit", (e) => {
       allowance,
       serviceDefault,
       timeDefault,
-      truckNights,
       ...commute
     } = v;
     return update(
@@ -1435,9 +1449,6 @@ document.addEventListener("submit", (e) => {
       () =>
         Object.assign(db, {
           ...(type === "profile" ? { profile, company } : {}),
-          truckNights: db.locked.includes(year)
-            ? db.truckNights
-            : { ...db.truckNights, [year]: !!truckNights },
           allowance,
           serviceDefault,
           timeDefault,

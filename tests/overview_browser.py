@@ -110,6 +110,7 @@ with sync_playwright() as pw:
     page.evaluate(
         """() => {
       db.reports = {2026:{...annualReport(), gross:18000, net:3000, trips:300}};
+      delete db.reports[2026].scheduledTrips; // Låst i en äldre version.
       db.locked = [2026];
       render();
     }"""
@@ -205,9 +206,9 @@ with sync_playwright() as pw:
     click("usual")
     page.fill("#edit [name=km]", "32")
     page.select_option("#edit [name=method]", "missing")
-    page.check("[name=truckNights]")
+    assert not page.locator("#edit input[type=checkbox]").count()
     page.click('button[form="edit"]')
-    page.wait_for_function("db.truckNights && !busy")
+    page.wait_for_function("db.commute.km==='32' && !busy")
     click("approveReady")
     page.wait_for_function("find(3).done && !busy")
     assert "480 kr" in page.inner_text(".monthAmounts")
@@ -221,6 +222,49 @@ with sync_playwright() as pw:
     page.click(".tax-month summary")
     assert "Granska" not in page.inner_text(".tax-month")
     assert "900 kr" in page.inner_text(".tax-month summary")
+    page.evaluate(
+        """() => {
+      db=seed();db.allowance="none";db.truckNights={2026:false};
+      const shift={code:"AR",start:"19:00",end:"06:30",rest:960,done:true,work:645,overtime:0,blocks:[
+        {start:"19:00",end:"23:00",code:"AR",minutes:240},
+        {start:"23:00",end:"23:45",code:"RA",minutes:45},
+        {start:"23:45",end:"06:30",code:"AR",minutes:405}
+      ]};
+      db.tours=[{id:1,name:"Exempel",num:"001",travel:{extra:"no"}}];
+      db.passes=[1,2,3,4].map(id=>({...shift,id,d:"2026-01-0"+id,t:id>2?1:-1}));
+      db.passes.push({...shift,id:5,d:"2026-01-05",code:"LE",freeDay:true},
+        {...shift,id:6,d:"2026-01-06",code:"LE"},
+        {...shift,id:7,d:"2026-01-07",code:"TB"},
+        {...shift,id:8,d:"2026-01-08",code:"AR",freeDay:true},
+        {...shift,id:9,d:"2026-01-09",code:"SJ"},
+        {...shift,id:10,d:"2026-01-10",code:"KO"},
+        {...shift,id:11,d:"2026-01-11",done:false},
+        {...shift,id:12,d:"2026-01-12",corrected:true,rest:15,start:"09:00",end:"16:00"});
+      year=2026;selected="2026-01-01";go(0)
+    }"""
+    )
+    page.set_viewport_size({"width": 320, "height": 740})
+    assert "1 200 kr" in page.inner_text(".monthAmounts").replace("\xa0", " ")
+    assert "4 pass 00–06" in page.inner_text(".monthAmounts")
+    assert page.evaluate("ledger(db.passes.filter(p=>p.done)).rest===195")
+    assert "3 h 15 min" in page.inner_text(".totals")
+    assert page.evaluate("annualReport().items.every(i=>![5,6,8].includes(i.id))")
+    click("metric:3")
+    assert page.locator(".timeLines > div").count() == 5
+    assert "23:00–23:45" in page.inner_text(".timeLines")
+    assert "3 h 15 min" in page.inner_text("dialog")
+    assert "Ledig" not in page.inner_text(".timeLines")
+    page.locator('dialog [data-a="timeTab:1"]').click()
+    assert "3 lediga dagar" in page.inner_text("dialog")
+    assert "min" not in page.inner_text(".timeLines")
+    assert page.locator(".timeLines > div").count() == 3
+    click("timeTab:0")
+    assert "3 h 15 min" in page.inner_text("dialog")
+    click("close")
+    click("go:3")
+    assert "1 200 kr" in page.inner_text(".tax-summary").replace("\xa0", " ")
+    assert "1 200 kr" in page.inner_text(".tax-month summary").replace("\xa0", " ")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert not errors, errors
     browser.close()
     print("Månadsväxling, nattpass, aviseringar, mobil och dator OK")

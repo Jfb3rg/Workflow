@@ -54,8 +54,7 @@ function usualFields() {
     <small class="carHint">Välj vilket bilvillkor du uppfyller för att ta med beloppet i årsunderlaget.</small>
     </div>
     <hr><h3>2.2 · Nattjobb med lastbil</h3>
-    ${db.locked.includes(year) ? "<small>Året är låst.</small>" : box("truckNights", "Mina vanliga nattpass " + year + " är inrikes lastbilskörningar som uppfyller villkoren", db.truckNights?.[year])}
-    <small>Hela 00–06 på tjänsteresa mer än 50 km från både hemmet och tjänstestället. Ökade utgifter, inga fria måltider och inget traktamente. Ingen logi läggs till.</small>
+    <small>Godkända pass som täcker hela 00–06 räknas automatiskt. Inrikes, passets tider och inget traktamente är förvalda.</small>
     <details class="tour-travel" ${db.serviceDefault === "no" || db.serviceDefault === "" || db.timeDefault === "manual" || db.allowance !== "none" ? "open" : ""}><summary>Andra resevillkor</summary><div class="stack">
     ${select(
       "serviceDefault",
@@ -78,7 +77,7 @@ function usualFields() {
     )}
     ${select("allowance", "Traktamente från arbetsgivaren", allowanceOptions, db.allowance)}
     </div></details>
-    <small>Resvägen gäller alla öppna år. Nattvillkoren gäller valt år. Även godkända pass räknas om. Egna uppgifter på turer och pass har företräde.</small>`;
+    <small>Resvägen gäller alla öppna år. Egna uppgifter på turer och pass har företräde.</small>`;
 }
 function showUsual() {
   show(
@@ -122,11 +121,12 @@ function travelFields(v, actual) {
       num("baseKm", "Från tjänstestället, km"),
     ) +
     choice("allowance", "Traktamente", allowanceOptions) +
-    choice(
-      "extra",
-      "Ökade utgifter och hela natten utanför den vanliga verksamhetsorten",
-      maybe,
-    ) +
+    (v.extra === "no"
+      ? choice("extra", "Tidigare uppgift om ökade utgifter", [
+          ["no", "Nej · endast schemabelopp"],
+          ["", "Använd schemat"],
+        ])
+      : "") +
     choice("meals", "Fria måltider", [
       ["", "Kontrollera"],
       ["none", "Inga"],
@@ -220,13 +220,7 @@ function severalPasses(p) {
 function passTravel(p, now) {
   const travel =
     p.done && !p.previousTravel && !off(p) ? travelDraft(p) : undefined;
-  const result = travelResult(
-    p,
-    travel,
-    now,
-    severalPasses(p),
-    db.truckNights?.[p.d.slice(0, 4)],
-  );
+  const result = travelResult(p, travel, now, severalPasses(p));
   return { travel, ...result };
 }
 function resultLine(title, r) {
@@ -294,7 +288,6 @@ function previewTravel() {
     Object.fromEntries(new FormData(f)),
     stockholmNow(),
     severalPasses(p),
-    db.truckNights?.[p.d.slice(0, 4)],
   );
   $("#trip-math").innerHTML =
     resultLine("2.1 Arbetsresor", x.commute) +
@@ -316,22 +309,27 @@ function annualReport() {
   }
   const now = stockholmNow(),
     rates = usableRates(year);
-  const items = inYear().map((p) => ({
-    id: p.id,
-    d: p.d,
-    title: category(p),
-    times: times(p),
-    work: p.done ? dur(p) : 0,
-    off: off(p),
-    done: p.done,
-    ...passTravel(p, now),
-  }));
+  const items = inYear()
+    .filter((p) => !isLeave(p))
+    .map((p) => ({
+      id: p.id,
+      d: p.d,
+      title: category(p),
+      times: times(p),
+      work: p.done ? dur(p) : 0,
+      off: off(p),
+      done: p.done,
+      ...passTravel(p, now),
+    }));
   const totals = (list) => ({
     work: sum(list, (x) => x.work),
     gross: moneyRound(sum(list, (x) => x.commute.total)),
     trips: moneyRound(sum(list, (x) => x.service.total)),
     estimatedGross: moneyRound(sum(list, (x) => x.commute.estimate || 0)),
     estimatedTrips: moneyRound(sum(list, (x) => x.service.estimate || 0)),
+    scheduledTrips: moneyRound(
+      sum(list, (x) => x.service.total + (x.service.estimate || 0)),
+    ),
     missingKm: list.filter(
       (x) => x.commute.state === "estimate" && !positive(x.travel.km),
     ).length,
@@ -358,6 +356,7 @@ function annualReport() {
   };
 }
 function shownAmount(m, service) {
+  if (service && m.scheduledTrips != null) return cash(m.scheduledTrips);
   const amount = service ? m.trips : m.gross;
   const estimated = service ? m.estimatedTrips : m.estimatedGross;
   if (!service && m.missingKm && !amount && !estimated) return "Ange km";
@@ -370,11 +369,11 @@ function estimateNote(a) {
     notes.push("Km till jobbet saknas för " + a.missingKm + " pass.");
   if (a.estimatedGross)
     notes.push("2.1 · " + cash(a.estimatedGross) + " i uppskattad bilkostnad.");
-  if (a.estimatedTrips)
+  if (a.estimatedTrips && a.scheduledTrips == null)
     notes.push(
       "2.2 · " + cash(a.estimatedTrips) + " i uppskattad nattschablon.",
     );
-  if (a.estimatedGross || a.estimatedTrips)
+  if (a.estimatedGross || (a.estimatedTrips && a.scheduledTrips == null))
     notes.push("Uppskattningar ingår inte i avdraget.");
   return notes.join(" ");
 }
@@ -388,8 +387,9 @@ function taxDashboard(a) {
       : `<div class="tax-groups">
       <section><h3>2.1 Arbetsresor</h3><strong>${cash(a.gross)}</strong>
       <small>Före årsgränsen på ${cash(a.threshold)}. Möjligt avdrag efter gränsen är ${cash(a.net)}.</small></section>
-      <section><h3>2.2 Tjänsteresor</h3><strong>${cash(a.trips)}</strong>
-      <small>Nattkörningar och andra inrikes tjänsteresor med uppfyllda villkor.</small></section>
+      <section><h3>2.2 Tjänsteresor</h3><strong>${cash(a.scheduledTrips ?? a.trips)}</strong>
+      <small>${a.scheduledTrips == null ? "Tjänsteresor enligt sparat underlag." : "Schablon från schemat. Kontrollera ökade utgifter och mer än 50 km från både hemmet och tjänstestället före deklaration."}</small>
+      ${a.scheduledTrips != null && a.estimatedTrips ? "<small>Av detta har " + cash(a.estimatedTrips) + " ett tidigare Nej. Exklusive dessa pass blir det " + cash(a.trips) + ".</small>" : ""}</section>
     </div>`;
   return `<section class="card pad stack tax-summary">
     <div class="between wrap"><h2>Preliminärt underlag</h2>${B("year", year + I("chevron-down"))}</div>
