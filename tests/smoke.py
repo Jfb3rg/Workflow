@@ -108,7 +108,9 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as out:
     assert sources.locator('a[href$=".pdf#page=11"]').count() == 1
     click("year")
     click("choose:2025")
-    assert sources.locator('a[href*=".pdf"]').count() == 0
+    assert sources.locator('a[href$="utgava-35.pdf#page=11"]').count() == 1
+    assert sources.locator('a[href$="/beloppochprocent/2025"]').count() == 1
+    assert sources.locator('a[href*="utgava-36"]').count() == 0
     sources.get_by_role("button", name="Ändra förval för traktamente").click()
     assert p.input_value("[name=allowance]") == "none"
     p.click("#profile details summary")

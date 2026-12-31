@@ -6,6 +6,14 @@ const rateLabels = {
   night: "Nattschablon för logi, kr",
 };
 const builtInRules = {
+  2025: {
+    perMil: 25,
+    threshold: 11000,
+    day: 290,
+    half: 145,
+    night: 145,
+    verified: true,
+  },
   2026: {
     perMil: 25,
     threshold: 15000,
@@ -99,17 +107,18 @@ function yearSources(y, rule, legacy = false) {
       label: "Nattarbete på tjänsteresa · 00–06",
       url: "https://www4.skatteverket.se/rattsligvagledning/edition/2026.12/327486.html",
     });
-  if (taxSources.guides[y])
+  // Äldre låsta år hade endast en årsspecifik broschyr för 2026.
+  if (taxSources.guides[y] && (!legacy || +y === 2026))
     links.push({
       group: "service",
       label: "Utan dagtraktamente · " + y + " (PDF, s. 11)",
       url: taxSources.guides[y],
     });
-  if (!legacy && +y === 2027)
+  if (!legacy && taxSources.amounts[y])
     links.push({
       group: "general",
-      label: "Belopp och procent för 2027",
-      url: "https://www.skatteverket.se/privat/skatter/beloppochprocent/2027/beloppochprocent2027kortversion.4.259bdaed1a2157281e3728.html",
+      label: "Belopp och procent för " + y,
+      url: taxSources.amounts[y],
     });
   for (const entry of rule?.links ?? []) {
     const url = sourceURL(entry);

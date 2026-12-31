@@ -143,6 +143,22 @@ with sync_playwright() as pw:
     text, urls = export()
     assert url not in urls and any("2027kortversion" in u for u in urls)
     assert "25,00" in text and "15 000,00" in text
+    click("year")
+    click("choose:2025")
+    page.evaluate(
+        """() => {
+        db.passes.push({id: 2, t: -1, d: '2025-04-15', start: '19:00',
+            end: '06:30', code: 'AR', rest: 30, done: true});
+        render();
+        }"""
+    )
+    assert page.evaluate("annualReport().gross===255 && annualReport().trips===290")
+    text, urls = export()
+    assert any(u.endswith("/beloppochprocent/2025") for u in urls)
+    assert any(u.endswith("utgava-35.pdf#page=11") for u in urls)
+    assert "11 000,00" in text and "145,00" in text
+    assert "2.2 Tjänsteresor 290,00 kr" in " ".join(text.split())
+    assert "15 000,00" not in text and "2027kortversion" not in "".join(urls)
     assert not errors, errors
     browser.close()
     print("Årsregler, profil, resor, årslås och PDF OK")

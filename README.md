@@ -2,7 +2,7 @@
 
 Svensk schemakalender för Unraid och Docker. Importera ett månadsschema från Medvind, granska arbetspass och följ arbetstid, övertid och frånvaro. Schemat sparas på din egen server.
 
-**Förhandsversion.** För inkomståren 2026 och 2027 finns belopp inlagda. Du kan lägga till fler år, granska arbetsresor och inrikes tjänsteresor samt hämta ett preliminärt underlag som PDF.
+**Förhandsversion.** För inkomståren 2025, 2026 och 2027 finns belopp inlagda. Du kan lägga till fler år, granska arbetsresor och inrikes tjänsteresor samt hämta ett preliminärt underlag som PDF.
 
 [MIT-licens](LICENSE) · [Unraid-mall](unraid/workflow.xml) · [Installationsskript](install-unraid.sh) · [Docker-avbild](https://github.com/Jfb3rg/Workflow/pkgs/container/workflow)
 
@@ -106,6 +106,14 @@ Kontrollera passen under **Visa lista**. Om de stämmer kan du bekräfta alla i 
 
 Tryck på **Rast** för att se rasterna per bekräftat pass. För importerade pass visas klockslagen från raderna märkta Ra. Manuella och korrigerade pass använder angivna rastminuter. Fliken **Ledig** visar lediga dagar separat. De ger ingen rast, arbetstid eller resa.
 
+## Jämför med deklarationen för inkomståret 2025
+
+Importera och bekräfta passen för 2025. Öppna **Årsunderlag** och välj **2025**. Jämför punkt 2.1 med hela resekostnaden före årsgränsen. För egen bil är schablonen 25 kr/mil. WorkFlow visar också hur mycket som återstår efter årsgränsen på 11 000 kr.
+
+För en inrikes tjänsteresa utan traktamente som uppfyller villkoren för två halva dagar är beloppet vid 2.2 **145 + 145 = 290 kr**. Logi läggs inte till automatiskt. Se [Skatteverkets belopp för 2025](https://www.skatteverket.se/privat/skatter/beloppochprocent/2025) och [SKV 354, sidan 11](https://www.skatteverket.se/download/18.262c54c219391f2e9634432/1734613265485/traktamenten-och-andra-kostnadsersattningar-skv354-utgava-35.pdf#page=11).
+
+Har du redan lagt in 2025 själv gäller dina egna inställningar, även om de är sparade som utkast. Du hittar dem under **Inställningar → Skatteregler → 2025**. Låsta underlag behåller sina sparade uppgifter.
+
 ## Skatteregler för ett nytt år
 
 Öppna **Inställningar → Skatteregler → Lägg till inkomstår**. Välj exempelvis 2028. Skriv in beloppen eller välj **Kopiera föregående års belopp**. Kontrollera milersättning, årsgräns, hel dag, halv dag och nattschablon mot Skatteverket. Lägg gärna in årets HTTPS-länkar, en per rad.
@@ -141,7 +149,7 @@ I **Årsunderlag → 2.2** ser du antalet resor per belopp. Öppna sammanställn
 
 ### Källor
 
-I **Årsunderlag** finns direktlänkar för 2.1 (arbetsresor och skiftarbete) och 2.2 (tjänsteresor och traktamente). Välj inkomstår för att se eventuell årsspecifik broschyr. För 2026 öppnas SKV 354 på sidan 11 i PDF-läsare som stöder sidlänkar. Skatteverkets webbsidor uppdateras löpande, så kontrollera vilket år beloppen gäller. Länkarna öppnas i en ny flik och innehåller inga schemauppgifter.
+I **Årsunderlag** finns direktlänkar för 2.1 (arbetsresor och skiftarbete) och 2.2 (tjänsteresor och traktamente). Välj inkomstår för att se eventuell årsspecifik broschyr. För 2025 och 2026 öppnas respektive års SKV 354 på sidan 11 i PDF-läsare som stöder sidlänkar. Skatteverkets webbsidor uppdateras löpande, så kontrollera vilket år beloppen gäller. Länkarna öppnas i en ny flik och innehåller inga schemauppgifter.
 
 ## Importera schema
 

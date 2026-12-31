@@ -570,7 +570,12 @@ const taxSources = {
     "https://www.skatteverket.se/privat/skatter/arbeteinkomst/traktamente.4.dfe345a107ebcc9baf80006547.html",
   declaration:
     "https://www.skatteverket.se/privat/deklaration/safyllerduidindeklaration.4.3810a01c150939e893f244dd.html#h-2Avdragtjanst",
+  amounts: {
+    2025: "https://www.skatteverket.se/privat/skatter/beloppochprocent/2025",
+    2027: "https://www.skatteverket.se/privat/skatter/beloppochprocent/2027/beloppochprocent2027kortversion.4.259bdaed1a2157281e3728.html",
+  },
   guides: {
+    2025: "https://www.skatteverket.se/download/18.262c54c219391f2e9634432/1734613265485/traktamenten-och-andra-kostnadsersattningar-skv354-utgava-35.pdf#page=11",
     2026: "https://www.skatteverket.se/download/18.1522bf3f19aea8075ba32f7/1765962793651/traktamenten-och-andra-kostnadsersattningar-skv354-utgava-36.pdf#page=11",
   },
 };

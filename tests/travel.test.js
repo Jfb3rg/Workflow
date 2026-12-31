@@ -87,7 +87,7 @@ test("Pågående, saknade, obekräftade och årsskiftesresor räknas inte", () =
     run(p, null, now),
     calc({}, { done: false }),
     calc({}, { d: "2026-12-31" }),
-    calc({}, { d: "2025-01-01" }),
+    calc({}, { d: "2024-01-01" }),
   ])
     assert.equal(r.service.total + r.commute.total, 0);
 });
@@ -126,6 +126,47 @@ test("Årsgränsen dras en gång från 2.1, aldrig från 2.2", () => {
   assert.equal(a.gross, 16000);
   assert.equal(a.net, 1000);
   assert.equal(a.trips, 30000);
+});
+
+test("2025 har egen årsgräns, två halva dagar och separat logi", () => {
+  const passes = Array.from({ length: 100 }, (_, i) => ({
+    ...p,
+    id: i + 1,
+    d: new Date(Date.UTC(2025, 0, i + 1)).toISOString().slice(0, 10),
+    travel: v,
+  }));
+  init(2025, { passes: [...passes, { ...p, id: 101, travel: v }] });
+  const a = report();
+  assert.equal(a.gross, 16000);
+  assert.equal(a.threshold, 11000);
+  assert.equal(a.net, 5000);
+  assert.equal(a.trips, 29000);
+  assert.equal(a.months[1].trips, 28 * 290);
+  assert.equal(calc({ lodging: "flat" }, passes[0]).service.total, 435);
+  assert.equal(
+    calc({ depart: "11:30" }, { ...passes[0], start: "11:30" }).service.total,
+    435,
+  );
+  assert.equal(calc().service.total, 300);
+  init(2025, {
+    passes: passes
+      .slice(0, 55)
+      .map((x) => ({ ...x, travel: { ...v, km: "40" } })),
+  });
+  assert.equal(report().gross, 11000);
+  assert.equal(report().net, 0);
+});
+test("2025 behåller egna regler, utkast och tidigare låsta underlag", () => {
+  init(2025, {});
+  const own = { ...rates(2025), half: 140 };
+  init(2025, { rules: { 2025: own } });
+  assert.equal(calc({}, { d: "2025-01-01" }).service.total, 280);
+  init(2025, { rules: { 2025: { ...own, verified: false } } });
+  assert.equal(rates(2025), null);
+  init(2025, { locked: [2025], reports: { 2025: { year: 2025, net: null } } });
+  assert.equal(report().rule, null);
+  assert.equal(report().sources.length, 4);
+  init(2025, {});
 });
 
 test("Årsregler för 2027 och eget testår med separat schablon", () => {
