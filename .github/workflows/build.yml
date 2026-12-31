@@ -4,11 +4,11 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   packages: write
 concurrency:
   group: workflow-main
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   docker:
     if: github.ref == 'refs/heads/main'
@@ -19,16 +19,23 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - name: Testa schematolkning och Unraid-mall
+      - name: Välj versionsnummer
+        run: bash .github/release.sh version >> "$GITHUB_ENV"
+      - name: Testa beräkningar, import, Unraid-mall och versionshantering
         run: |
           bash -n install-unraid.sh
+          bash tests/release.sh
           node --test tests/travel.test.js
           python3 -m unittest discover -s tests -v
           docker compose config --quiet
           BACKUP_PATH=/tmp docker compose -f compose.yaml -f compose.backup.yaml config --quiet
       - name: Bygg Docker-avbild
-        run: docker build --provenance=false --label org.opencontainers.image.revision="$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" .
+        run: |
+          docker build --provenance=false \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            --label org.opencontainers.image.version="${TAG#v}" -t "$IMAGE:$GITHUB_SHA" .
       - name: Prova tom installation och inloggning
         run: |
           set -eu
@@ -44,11 +51,7 @@ jobs:
           pass=$(openssl rand -hex 16)
           curl -fsS -H "Origin: $url" -c "$RUNNER_TEMP/cookies" -d "create=1&password=$pass&repeat=$pass" "$url/login"
           curl -fsS -b "$RUNNER_TEMP/cookies" "$url/api/state" | python3 -c 'import json,sys; assert json.load(sys.stdin)["db"] is None'
-      - name: Publicera på GitHub Container Registry
+      - name: Publicera versionsmärkt Docker-avbild och GitHub-release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE:$GITHUB_SHA"
-          docker tag "$IMAGE:$GITHUB_SHA" "$IMAGE:latest"
-          docker push "$IMAGE:latest"
+        run: bash .github/release.sh publish

@@ -4,7 +4,7 @@ Svensk schemakalender för Unraid och Docker. Importera ett månadsschema från 
 
 **Förhandsversion.** För inkomståren 2025, 2026 och 2027 finns belopp inlagda. Du kan lägga till fler år, granska arbetsresor och inrikes tjänsteresor samt hämta ett preliminärt underlag som PDF.
 
-[MIT-licens](LICENSE) · [Unraid-mall](unraid/workflow.xml) · [Installationsskript](install-unraid.sh) · [Docker-avbild](https://github.com/Jfb3rg/Workflow/pkgs/container/workflow)
+[Senaste utgåvan](https://github.com/Jfb3rg/Workflow/releases/latest) · [MIT-licens](LICENSE) · [Unraid-mall](unraid/workflow.xml) · [Installationsskript](install-unraid.sh) · [Docker-avbild](https://github.com/Jfb3rg/Workflow/pkgs/container/workflow)
 
 Se temat Y2K Cyber med ett fiktivt schema på [mobil](docs/y2k-mobil.png) eller [dator](docs/y2k.png). [Visa alla teman](docs/teman.png).
 
@@ -40,6 +40,8 @@ Klicka på WorkFlow-ikonen under **Docker** och välj **WebUI**. Öppna via serv
 Under **Inställningar → Utseende** finns ljust och mörkt läge samt nio färgteman med varsin vägbanner. Välj till exempel **Y2K Cyber**. Knappen **Effekter** styr glöd, färgrörelser och skärmlinjer. Temat och effektvalet sparas i WorkFlow och gäller på alla dina enheter. Rörelserna följer enhetens inställning för minskad rörelse.
 
 ## Uppdatering och säkerhetskopior
+
+På [GitHub Releases](https://github.com/Jfb3rg/Workflow/releases) finns ändringslogg, installationsskript, Unraid-mall, ikon och licens. Behåll `ghcr.io/jfb3rg/workflow:latest` i Unraid för att få nya versioner. För att stanna på en viss version kan du ange dess tagg, exempelvis `ghcr.io/jfb3rg/workflow:v0.1.0`.
 
 Hämta en kopia via **Inställningar → Hämta säkerhetskopia** före uppdatering. Välj **Check for Updates** under Docker i Unraid och uppdatera WorkFlow. Behåll mappningen av Data. Efter omstart loggar du in igen.
 
@@ -169,7 +171,9 @@ WorkFlow läser PDF-filer från Medvind. Automatisk kalendersynk ingår inte.
 
 ## Bygge och tester
 
-GitHub Actions testar och bygger efter ändringar på main. Avbilden publiceras med både commit-id och `latest`. Docker bygger gränssnittet från källkoden och installerar beroenden från låsfilerna.
+GitHub Actions testar och bygger ändringar på `main`. När det senaste bygget klarar testerna publiceras Docker-avbilden med commit-id, versionsnummer och `latest`. GitHub-utgåvan skapas när versionen och `latest` har samma innehåll. Första versionen är `v0.1.0`. Därefter höjs sista siffran automatiskt. Skriv korta commit-rubriker på svenska eftersom de används i ändringsloggen.
+
+Vid avbrott kan du köra om arbetsflödet **Bygg och publicera WorkFlow** på `main`. En redan publicerad version lämnas orörd. Testa versionshanteringen lokalt med `bash tests/release.sh`. Provet använder ett tillfälligt Git-arkiv utan kontakt med GitHub eller Docker.
 
 Kör `python3 -m unittest discover -s tests` för schematolkning och installation. Kör `node --test tests/travel.test.js` för resorna. Kör `python3 assemble.py` efter `npm ci` och sedan `python3 tests/overview_browser.py` för att testa översikten i Playwright med Chromium. Det testet använder en simulerad server.
 
