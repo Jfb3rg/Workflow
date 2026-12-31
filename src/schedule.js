@@ -401,8 +401,7 @@ function dashboardAction(action, s, n) {
   }
   return true;
 }
-function landscape() {
-  const el = $("#land");
+function landscape(el = $("#land")) {
   if (!el) return;
   const w = el.clientWidth,
     h = el.clientHeight;

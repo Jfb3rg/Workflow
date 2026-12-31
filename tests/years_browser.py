@@ -85,7 +85,7 @@ with sync_playwright() as pw:
     assert page.input_value("#edit [name=km]") == "20"
     assert page.input_value("#edit [name=saved]") == "125"
     page.fill("#edit [name=km]", "25")
-    page.select_option("#edit [name=service]", "no")
+    click("takeTrip:no")
     save()
     click("go:1")
     click("new")

@@ -78,7 +78,7 @@ function sourceURL(url) {
   } catch {}
   return "";
 }
-function yearSources(y, rule, legacy = false) {
+function yearSources(y, rule, legacy = false, foreign = false) {
   const links = [
     {
       group: "commute",
@@ -120,6 +120,19 @@ function yearSources(y, rule, legacy = false) {
       label: "Belopp och procent för " + y,
       url: taxSources.amounts[y],
     });
+  if (foreign && taxSources.foreign[y]) {
+    links.push({
+      group: "service",
+      label: "Normalbelopp för utrikesresor · " + y,
+      url: taxSources.foreign[y],
+    });
+    if (taxSources.guides[y])
+      links.push({
+        group: "service",
+        label: "Tid i flera länder · " + y + " (PDF, s. 6)",
+        url: taxSources.guides[y].replace("#page=11", "#page=6"),
+      });
+  }
   for (const entry of rule?.links ?? []) {
     const url = sourceURL(entry);
     if (url)

@@ -185,7 +185,11 @@ async function load() {
       if (jobSettings(savedJob)) jobFilter = savedJob;
       compactBanner = localStorage.getItem("workflow.compactBanner") === "true";
     } catch {}
-    window.addEventListener("resize", landscape);
+    window.addEventListener("resize", () => {
+      landscape();
+      const canvas = $(".tripSide canvas");
+      if (canvas) landscape(canvas);
+    });
     window.addEventListener("resize", syncNav);
     window.addEventListener("scroll", syncNav, { passive: true });
     render();
@@ -574,6 +578,11 @@ const taxSources = {
     2025: "https://www.skatteverket.se/privat/skatter/beloppochprocent/2025",
     2027: "https://www.skatteverket.se/privat/skatter/beloppochprocent/2027/beloppochprocent2027kortversion.4.259bdaed1a2157281e3728.html",
   },
+  foreign: {
+    2025: "https://www.skatteverket.se/privat/skatter/arbeteochinkomst/traktamente/utlandstraktamente/2025.4.1522bf3f19aea8075ba3179.html",
+    2026: "https://www.skatteverket.se/privat/skatter/arbeteochinkomst/traktamente/utlandstraktamente/2026.4.57256371a2661eba5b3d3.html",
+    2027: "https://www4.skatteverket.se/rattsligvagledning/478205.html?date=2026-12-14",
+  },
   guides: {
     2025: "https://www.skatteverket.se/download/18.262c54c219391f2e9634432/1734613265485/traktamenten-och-andra-kostnadsersattningar-skv354-utgava-35.pdf#page=11",
     2026: "https://www.skatteverket.se/download/18.1522bf3f19aea8075ba32f7/1765962793651/traktamenten-och-andra-kostnadsersattningar-skv354-utgava-36.pdf#page=11",
@@ -686,22 +695,27 @@ function showPass(p) {
   const l = locked(p.d),
     warning = pending(p) && checkPass(p),
     t = warning && (tour(p) || tourByNumber(jobId(p), p.vakt));
+  const trip = off(p)
+    ? null
+    : l
+      ? db.reports?.[p.d.slice(0, 4)]?.items?.find((x) => x.id === p.id)?.travel
+      : travelDraft(p);
   show(
     name(p),
     `${warning ? '<div class="info gold">' + esc(warning) + (t ? " · Sparad tur " + esc(tourDaysLabel(t)) + " · " + esc(times(t)) + " · " + esc(t.rest) + " min rast" : "") + "</div>" : ""}<div class="between wrap"><b>${fmt(p.d)} ${p.d.slice(0, 4)}</b>${status(p)}</div><div class="info green stack"><h2>${times(p)}</h2><div>${p.freeDay ? "Inget nytt pass börjar den här dagen." : bankLeave(p) ? (p.vakt || tour(p) ? "Vakt " + number(p) : "") : off(p) ? "Frånvaro · " + number(p) : hrs(dur(p)) + " arbete · " + breakMinutes(p) + " min rast · Vakt " + number(p)}</div>${timed(p) && p.end < p.start ? '<div class="flex">' + I("moon") + "Slutar " + fmt(add(p.d, 1)).toLowerCase() + "</div>" : ""}</div>
- ${leaveDetail(p)}${sourceLines(p)}${overtime(p) ? tag("Övertid " + overtime(p) + " min", "blue") : ""}${p.comment ? "<div>" + esc(p.comment) + "</div>" : ""}${!off(p) && !l ? B("trip:" + p.id, "Ändra resor för passet", "route", "link") : ""}${l ? "<p>Året är låst.</p>" : ""}`,
+ ${trip?.service === "abroad" ? '<div class="flex">' + I("globe") + esc(trip.country) + (trip.complexTrip ? " · Granska" : " · " + esc(trip.outbound) + "–" + esc(trip.inbound)) + "</div>" : ""}${leaveDetail(p)}${sourceLines(p)}${overtime(p) ? tag("Övertid " + overtime(p) + " min", "blue") : ""}${p.comment ? "<div>" + esc(p.comment) + "</div>" : ""}${!off(p) && !l ? B("trip:" + p.id, "Ändra resor för passet", "route", "link") : ""}${l ? "<p>Året är låst.</p>" : ""}`,
     l
       ? ""
       : (pending(p)
           ? B("ok:" + p.id, "Kördes enligt schema", "check", "btn primary")
           : "") +
-          B("edit:" + p.id, "Ändra tider", "pencil") +
+          B("edit:" + p.id, "Ändra pass", "pencil") +
           icon("clone:" + p.id, "copy", "Kopiera pass") +
           icon("delete:" + p.id, "trash-2", "Ta bort", "danger"),
   );
 }
 const clockFields = (p) =>
-  '<div class="pair">' +
+  '<div class="tripClocks">' +
   field(
     "start",
     "Start",
@@ -716,14 +730,8 @@ const clockFields = (p) =>
     "text",
     'required inputmode="numeric" placeholder="06:30" maxlength="5"',
   ) +
-  "</div>" +
-  field(
-    "rest",
-    "Rast i minuter",
-    p.rest,
-    "number",
-    'min="0" max="1439" required',
-  );
+  field("rest", "Rast (min)", p.rest, "number", 'min="0" max="1439" required') +
+  "</div>";
 function editPass(p, copy = false, initialDate, id = jobId(p)) {
   const v = p
     ? { ...p }
@@ -744,7 +752,7 @@ function editPass(p, copy = false, initialDate, id = jobId(p)) {
     (p?.blocks && !copy
       ? '<div class="info gold">Vid ändrade tider eller kod ersätter du passets summering. Tidsraderna finns kvar som underlag.</div>'
       : "") +
-    '<div class="datefield">' +
+    '<div class="pair passDate"><div class="datefield">' +
     field(
       "d",
       "Datum",
@@ -757,6 +765,13 @@ function editPass(p, copy = false, initialDate, id = jobId(p)) {
     '<input type="date" name="picker" aria-label="Välj datum" value="' +
     v.d +
     '" min="2000-01-01" max="2099-12-31"></label></div>' +
+    select(
+      "code",
+      "Schemakod",
+      db.codes.map((c) => [c.num, c.name + " (" + c.num + ")"]),
+      v.code,
+    ) +
+    "</div>" +
     select(
       "t",
       "Tur och vaktnummer",
@@ -771,16 +786,11 @@ function editPass(p, copy = false, initialDate, id = jobId(p)) {
       ],
       v.t,
     ) +
-    select(
-      "code",
-      "Schemakod",
-      db.codes.map((c) => [c.num, c.name + " (" + c.num + ")"]),
-      v.code,
-    ) +
     '<section class="stack" id="work">' +
     clockFields(v) +
     '<div class="info green" id="math"></div>' +
     "</section>" +
+    tripPicker(p ? travelDraft(p) : tourDefaults(null, id)) +
     field("comment", "Anteckning", v.comment, "text", 'maxlength="140"') +
     box("done", "Bekräftat pass", !!p && p.done && !copy) +
     (p?.travel && !copy
@@ -793,7 +803,10 @@ function editPass(p, copy = false, initialDate, id = jobId(p)) {
     B("close", "Avbryt") + submit("Spara pass"),
   );
   $("#edit").dataset.job = id;
+  if (copy && (p.route || p.travel || p.previousTravel))
+    $("#edit").dataset.copyRoute = "yes";
   calc();
+  initTrip($("#edit"));
 }
 const norm = (v) =>
     !v
@@ -929,6 +942,7 @@ function editReg(id, copy, targetJob, proposal) {
               t.timesOnly || (proposal && !t.num),
             ) +
             weekdayPicker(t) +
+            tripPicker(tourDefaults(t, owner)) +
             (proposal
               ? ""
               : '<details class="tour-travel"><summary>Resor och avstånd · 2.1 och 2.2</summary>' +
@@ -962,8 +976,12 @@ function editReg(id, copy, targetJob, proposal) {
       f.elements.start.readOnly = f.elements.end.readOnly = true;
     }
     syncTourFields(f);
+    initTrip(f);
     if (!proposal) filterTravelFields(f);
-    if (copy && t.travel) $("#edit").dataset.travelChanged = "yes";
+    if (copy && t.travel) {
+      f.dataset.travelChanged = "yes";
+      f.dataset.routeChanged = "yes";
+    }
   }
 }
 const sourceActive = (p) => !!p.blocks && !p.corrected;
@@ -1157,6 +1175,13 @@ document.addEventListener("click", async (e) => {
   if (dashboardAction(action, s, n)) return;
   if (action.startsWith("backup-")) return handleBackup(action, n);
   switch (action) {
+    case "takeTrip": {
+      const f = target.form;
+      f.elements.service.value = s;
+      f.elements.service.dispatchEvent(new Event("input", { bubbles: true }));
+      if (f.elements.legs) filterTravelFields(f);
+      return;
+    }
     case "hideSuggestion":
       return hideSuggestion(n);
     case "reviewTour":
@@ -1215,7 +1240,7 @@ document.addEventListener("click", async (e) => {
     case "unlock":
       return ask(
         "Lås upp " + year + "?",
-        "Den låsta sammanställningen ersätts av en ny beräkning.",
+        "När du låser upp räknas året om med aktuella turer och regler. Spara gärna PDF:en först.",
         "thaw",
         "Lås upp",
       );
@@ -1429,12 +1454,17 @@ document.addEventListener("click", async (e) => {
         "Ta bort",
       );
     case "rmreg":
-      return update("Posten har tagits bort.", () =>
+      return update("Posten har tagits bort.", () => {
+        if (!tab)
+          keepConfirmedRoutes(
+            register().find((x) => x.id === n),
+            null,
+          );
         register().splice(
           register().findIndex((t) => t.id === n),
           1,
-        ),
-      );
+        );
+      });
     case "import":
       return jobTask("import");
     case "backup":
@@ -1467,11 +1497,13 @@ document.addEventListener("input", (e) => {
     ["timesOnly", "num"].includes(t.name)
   )
     syncTourFields(t.form);
-  if (t.form?.dataset.form === "reg" && t.closest(".travel-fields"))
+  if (t.closest(".tripPicker")) t.form.dataset.routeChanged = "yes";
+  if (t.form?.dataset.form === "reg" && t.closest(".travel-fields,.tripPicker"))
     t.form.dataset.travelChanged = "yes";
   if (t.form?.dataset.form === "travel") previewTravel();
   if (t.type === "search") $("#results").innerHTML = registryRows(t.value);
   if (t.form?.dataset.form === "pass") calc();
+  if (t.form && t.form.id === "edit") updateTrip(t.form);
   if (t.form?.dataset.form === "import") recount(t);
 });
 document.addEventListener("change", (e) => {
@@ -1481,14 +1513,24 @@ document.addEventListener("change", (e) => {
     t.value = "";
     return backupAction(() => previewRestore(file));
   }
+  if (
+    ["start", "end", "inbound", "outbound"].includes(t.name) &&
+    t.type === "text" &&
+    valid(norm(t.value))
+  )
+    t.value = norm(t.value);
   if (t.name === "target" && $("#probe")) $("#probe").textContent = "";
-  if (t.closest(".travel-fields")) filterTravelFields(t.form);
+  if (t.closest(".travel-fields") && t.form.elements.legs)
+    filterTravelFields(t.form);
   if (t.name === "picker" && t.value) {
     t.form.elements.d.value = t.value;
     calc();
   }
   if (t.name === "jobFilter") return pickJob(+t.value);
-  if (t.name === "variant") return setVariant(t.form);
+  if (t.name === "variant") {
+    setVariant(t.form);
+    return updateTrip(t.form);
+  }
   if (t.name === "filter") {
     filter = +t.value;
     render();
@@ -1508,7 +1550,15 @@ document.addEventListener("change", (e) => {
       f.rest.value = 30;
     }
     if (r) for (let k of ["start", "end", "rest"]) f[k].value = r[k];
+    const original = t.form.dataset.id ? find(t.form.dataset.id) : null;
+    resetTrip(
+      t.form,
+      original && original.t === +t.value
+        ? travelDraft(original)
+        : tourDefaults(r, +t.form.dataset.job),
+    );
     calc();
+    updateTrip(t.form);
   }
 });
 document.addEventListener("submit", (e) => {
@@ -1517,10 +1567,12 @@ document.addEventListener("submit", (e) => {
     type = f.dataset.form,
     id = f.dataset.id,
     v = Object.fromEntries(new FormData(f)),
-    fail = (t) =>
-      f.querySelector("#err")
-        ? (f.querySelector("#err").textContent = t)
-        : notify(t);
+    fail = (t) => {
+      const error = f.querySelector("#err");
+      if (!error) return notify(t);
+      error.textContent = t;
+      error.scrollIntoView({ block: "nearest" });
+    };
   if (type === "password") return savePassword(f, fail);
   if (type === "newJob") return createJob(v.profile, fail);
   if (type === "backup-settings")
@@ -1543,11 +1595,16 @@ document.addEventListener("submit", (e) => {
       !v.checkedAbsence
     )
       return fail("Kontrollera frånvaron innan du bekräftar resorna.");
+    for (const key of tripKeys) delete v[key];
+    Object.assign(v, getTrip(f));
+    const error = tripError(v, v.depart, v.back);
+    if (error) return fail(error);
     v.confirmedAt = stockholmNow();
     if ((p.end < p.start ? add(p.d, 1) : p.d) + "T" + p.end > stockholmNow())
       return fail("Vänta tills passet har avslutats.");
     update("Resorna har sparats.", () => {
       p.travel = v;
+      delete p.route;
       delete p.previousTravel;
     }).then(() => {
       if (view === 3) {
@@ -1662,7 +1719,12 @@ document.addEventListener("submit", (e) => {
         f.querySelector(".tourDays button").focus();
         return;
       }
+      const route = getTrip(f);
+      const error = tripError(route, v.depart || v.start, v.back || v.end);
+      if (error) return fail(error);
+      for (const key of tripKeys) delete v[key];
       if (f.dataset.review) {
+        if (f.dataset.routeChanged) v.travel = route;
         const group = tourSuggestions().find(
           (g) => g.id === Number(f.dataset.review),
         );
@@ -1680,9 +1742,18 @@ document.addEventListener("submit", (e) => {
           v.travel[key] = v[key];
         delete v[input.name];
       }
+      if (f.dataset.routeChanged) Object.assign(v.travel, route);
+      else
+        for (const key of tripKeys)
+          if (key in original) v.travel[key] = original[key];
       if (!f.dataset.travelChanged) delete v.travel;
     }
     return update("Registret har sparats.", () => {
+      if (!tab && v.travel)
+        keepConfirmedRoutes(
+          register().find((x) => x.id == id),
+          v,
+        );
       if (id === "") return register().push({ ...v, id: nextId(register()) });
       const entry = register().find((x) => x.id == id);
       if (!tab) updateTourDays(entry, v);
@@ -1716,6 +1787,21 @@ document.addEventListener("submit", (e) => {
           ? (original.travel ?? original.previousTravel ?? null)
           : null;
       v.travel = null;
+    }
+    for (const key of tripKeys) delete v[key];
+    const route = getTrip(f);
+    if (off(v) || (original && original.t !== v.t)) v.route = null;
+    if (!off(v)) {
+      const error = tripError(route, v.start, v.end);
+      if (error) return fail(error);
+      if (f.dataset.routeChanged || f.dataset.copyRoute) {
+        // En vanlig passändring ska inte frysa resvägen för 2.1.
+        const existing = { ...original, ...v };
+        if (existing.travel || existing.previousTravel) {
+          const key = existing.travel ? "travel" : "previousTravel";
+          v[key] = { ...existing[key], ...route };
+        } else v.route = route;
+      }
     }
     if (original && v.t !== original.t)
       v.vakt = jobTours(v.jobId).find((t) => t.id === v.t)?.num || "";

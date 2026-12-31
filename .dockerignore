@@ -20,6 +20,9 @@
 !src/import.js
 !src/tour-review.js
 !src/travel.js
+!src/foreign.json
+!src/abroad.js
+!src/abroad.css
 !src/rules.js
 !src/declaration.js
 !src/page.html

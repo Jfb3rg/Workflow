@@ -1,0 +1,330 @@
+.tripPicker,
+.tripPicker fieldset,
+.foreignFields,
+.tripSide,
+.tripExtras {
+  min-width: 0;
+}
+.tripPicker [hidden],
+.tripPicker[hidden],
+.tripSide [hidden] {
+  display: none !important;
+}
+.tripPicker {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  gap: 12px;
+}
+.tripPicker fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.tripPicker legend {
+  font-weight: 600;
+  font-size: 14px;
+  padding: 0;
+  margin-bottom: 7px;
+}
+.tripPicker legend span {
+  color: var(--muted);
+  font-weight: 450;
+  margin-left: 4px;
+}
+.tripModes {
+  display: flex;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 11px;
+  background: var(--ground);
+}
+.tripModes button {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  padding: 4px 1px;
+  min-height: 40px;
+  font-size: 14px;
+  font-weight: 550;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.tripModes button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 54%, transparent);
+  background: var(--sky);
+  font-weight: 650;
+}
+.tripPicker summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 550;
+  font-size: 14px;
+  min-height: 34px;
+  padding: 6px 0;
+}
+.tripPicker details[open] .pair {
+  margin: 8px 0;
+}
+.foreignFields {
+  gap: 10px;
+}
+.foreignFields .pair,
+.tripExtras .pair {
+  align-items: end;
+}
+.tripPicker .country {
+  position: relative;
+}
+.tripPicker .country select {
+  padding-left: 42px;
+}
+.tripPicker .country span {
+  position: absolute;
+  left: 12px;
+  bottom: 14px;
+  width: 22px;
+  height: 16px;
+  pointer-events: none;
+  color: var(--muted);
+}
+.tripPicker .country svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 2px;
+}
+.countryBar > div {
+  display: flex;
+  gap: 3px;
+}
+.countryBar i,
+.countryBar b {
+  height: 5px;
+  border-radius: 4px;
+  background: var(--actionBlue);
+}
+.countryBar b {
+  background: var(--pop);
+}
+html:not(.neonTheme) .countryBar b {
+  background: #20b294;
+}
+.countryBar small {
+  margin-top: 5px;
+  font-size: 13px;
+  gap: 6px;
+}
+.countryBar strong {
+  color: var(--accent);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.tripSide .horizon {
+  height: 138px;
+}
+.tripSide canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.tripCaption {
+  display: grid;
+  gap: 3px;
+  padding: 0 17px;
+  text-shadow: 0 1px 5px #05060fcc;
+}
+.tripCaption span {
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.neonTheme .tripCaption span {
+  color: var(--pop);
+}
+.tripCaption strong {
+  font-size: 28px;
+  letter-spacing: -0.055em;
+  line-height: 1.2;
+}
+.tripCaption small {
+  color: white;
+  max-width: 215px;
+}
+.tripLine {
+  padding: 18px 8px 0;
+}
+.tripLine h3 {
+  margin-bottom: 16px;
+  overflow-wrap: anywhere;
+}
+.tripLine h3 svg {
+  color: var(--accent);
+}
+.tripLine > div {
+  position: relative;
+  display: flex;
+  font-size: 14px;
+  color: var(--muted);
+  align-items: baseline;
+  gap: 10px;
+  padding: 0 0 16px 21px;
+}
+.tripLine b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.tripLine > div:before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 1px;
+  border-radius: 50%;
+  width: 7px;
+  height: 7px;
+  border: 2px solid var(--accent);
+}
+.tripLine > div:not(:last-child):after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 16px;
+  bottom: -5px;
+  width: 1px;
+  background: var(--line);
+}
+.tripLine > div:not(:last-child):not(:nth-child(2)):before {
+  background: var(--pop);
+  border-color: var(--pop);
+}
+.tripClocks {
+  display: grid;
+  grid-template-columns: 1fr 1fr 0.8fr;
+  gap: 10px;
+}
+#edit:has(.tripPicker) {
+  grid-template-columns: minmax(0, 1fr);
+}
+#edit:has(.tripPicker) #math {
+  display: none;
+}
+#edit:has(.tripPicker) #work {
+  gap: 0;
+}
+@media (min-width: 851px) {
+  dialog:has(.tripSide) {
+    width: 935px;
+  }
+  .inside:has(.tripSide) {
+    grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr);
+    gap: 24px;
+  }
+  .tripSide {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    background: var(--ground);
+    border-radius: 18px;
+    padding-bottom: 5px;
+  }
+  .tripLine {
+    padding-left: 17px;
+    padding-right: 17px;
+  }
+  .inside:has(.tripSide) #edit {
+    grid-row: 1;
+    grid-column: 1;
+  }
+}
+@media (max-width: 850px) {
+  .tripSide .horizon {
+    height: 104px;
+  }
+  .tripLine {
+    display: none;
+  }
+  .tripCaption strong {
+    font-size: 24px;
+  }
+  .tripCaption small {
+    max-width: 190px;
+  }
+}
+@media (max-width: 460px) {
+  dialog:has(.tripSide) {
+    max-height: 96dvh;
+  }
+  .inside:has(.tripSide) {
+    padding: 12px;
+    gap: 13px;
+  }
+  .tripModes button {
+    font-size: 13px;
+  }
+  .tripClocks,
+  .tripPicker .pair {
+    gap: 6px;
+  }
+  .tripClocks input,
+  .tripPicker .pair input {
+    padding: 8px;
+  }
+  .tripClocks .field,
+  .tripPicker .pair .field {
+    font-size: 13px;
+  }
+  .tripPicker summary {
+    font-size: 13px;
+  }
+}
+.passDate {
+  grid-template-columns: 1.04fr 1fr;
+}
+.passDate .datefield {
+  min-width: 0;
+}
+#edit:has(.tripPicker) [name="d"] {
+  padding-right: 33px;
+}
+.tripSide .horizon:has(.tripCaption) {
+  display: flex;
+}
+@media (max-width: 415px) {
+  .passDate {
+    gap: 7px;
+    grid-template-columns: 1.1fr 1fr;
+  }
+  .passDate .picker {
+    width: 26px;
+  }
+  .passDate .picker svg {
+    width: 16px;
+  }
+  #edit:has(.tripPicker) [name="d"] {
+    font-size: 14px;
+    padding-left: 7px;
+    padding-right: 25px;
+  }
+  .passDate select {
+    font-size: 14px;
+    padding-left: 6px;
+    padding-right: 21px;
+  }
+}
+.tripSide .horizon:not(:has(canvas)) {
+  background: var(--sky);
+  height: 94px;
+  color: var(--ink);
+}
+.tripSide .horizon:not(:has(canvas)) .tripCaption {
+  text-shadow: none;
+}
+.tripSide .horizon:not(:has(canvas)) small {
+  color: var(--muted);
+}

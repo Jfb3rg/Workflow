@@ -1,4 +1,4 @@
-// Svenska inrikesresor med en övernattning. Andra situationer granskas manuellt.
+// Tjänsteresor med en övernattning.
 const decision = (state, reason, total = 0) => ({ state, reason, total });
 const review = (reason) => decision("gold", reason);
 const excluded = (reason) => decision("red", reason);
@@ -47,10 +47,76 @@ function commuteCost(v, rates, multiple) {
   return decision("green", test + " · " + formula, moneyRound(amount));
 }
 
+// Gränstiderna är svensk tid. Passet börjar i Sverige och är kortare än ett dygn.
+function borderTimes(v, from, to) {
+  if (!valid(v.outbound || "") || !valid(v.inbound || "")) return null;
+  const align = (t) => tm(t) + (tm(t) < from ? 1440 : 0);
+  const out = align(v.outbound),
+    back = align(v.inbound);
+  return from <= out && out < back && back <= to ? { out, back } : null;
+}
+
+// SKV 354 s. 6 och 12. Jämför varje resdag separat, utan tiden 00–06.
+// Kolumnerna i foreign.json följer inkomståren 2025, 2026 och 2027.
+function abroadCost(v, rates, year, from, to) {
+  if (v.complexTrip)
+    return review(
+      "Kontrollera fördelningen vid färja, flyg eller flera gränspassager.",
+    );
+  const border = borderTimes(v, from, to);
+  if (!border)
+    return review("Kontrollera gränstiderna mot tjänsteresans tider.");
+  const normal = foreignRates[v.country]?.[year - 2025];
+  if (!Number.isFinite(normal))
+    return review("Kontrollerat normalbelopp saknas för landet eller året.");
+  function dayPart(start, end, full) {
+    const abroad = Math.max(
+      0,
+      Math.min(border.back, end) - Math.max(border.out, start),
+    );
+    const sweden = end - start - abroad;
+    if (abroad === sweden) return null;
+    const foreign = abroad > sweden;
+    return {
+      country: foreign ? v.country : "Sverige",
+      amount: foreign ? normal / (full ? 1 : 2) : full ? rates.day : rates.half,
+    };
+  }
+  const first = dayPart(Math.max(360, from), 1440, from < 720);
+  const last = dayPart(1800, to, to > 2580);
+  if (!first || !last)
+    return review(
+      "Inget land har längst restid kl. 06–24 på en av resdagarna. Kontrollera fördelningen.",
+    );
+  let lodging = 0;
+  if (v.lodging === "flat") {
+    if (border.out <= 1440 && border.back >= 1800) lodging = normal / 2;
+    else if (border.back <= 1440 || border.out >= 1800) lodging = rates.night;
+    else
+      return review(
+        "Ange faktisk logikostnad eller kontrollera i vilket land övernattningen skedde.",
+      );
+  } else if (v.lodging === "actual" && positive(v.cost))
+    lodging = moneyRound(+v.cost);
+  else if (v.lodging && v.lodging !== "none")
+    return review("Kontrollera egen logikostnad.");
+  const label = (part) =>
+    part.country + " " + String(part.amount).replace(".", ",") + " kr";
+  return decision(
+    "green",
+    "Avresa " +
+      label(first) +
+      " + hemkomst " +
+      label(last) +
+      (lodging ? " + logi " + lodging + " kr" : ""),
+    moneyRound(first.amount + last.amount + lodging),
+  );
+}
+
 function serviceCost(v, rates, p) {
   if (v.service === "no") return skipped("Ingen tjänsteresa");
-  if (v.service !== "yes")
-    return review("Kontrollera om turen är en inrikes tjänsteresa.");
+  if (!["yes", "abroad"].includes(v.service))
+    return review("Kontrollera om turen är en tjänsteresa.");
   if (!valid(v.depart || "") || !valid(v.back || ""))
     return review("Ange avresa och återkomst.");
   const from = tm(v.depart),
@@ -87,13 +153,15 @@ function serviceCost(v, rates, p) {
   if (v.meals && v.meals !== "none")
     return review("Kontrollera fria måltider och eventuell minskning.");
 
-  const first = from < 720 ? rates.day : rates.half;
-  const last = to > 1440 + 1140 ? rates.day : rates.half;
-  const formula = "Avresa " + first + " kr + hemkomst " + last + " kr";
   // Den utgångna frågan "extra" blandade ihop vila och ökade utgifter.
   // Vanliga arbetspass bedöms utifrån resan. service=no är ett eget undantag.
   if (!["AR", "ÖT"].includes(p.code) && v.extra !== "yes")
     return review("Kontrollera tjänsteresan för den egna schemakoden.");
+  if (v.service === "abroad")
+    return abroadCost(v, rates, +p.d.slice(0, 4), from, to);
+  const first = from < 720 ? rates.day : rates.half;
+  const last = to > 1440 + 1140 ? rates.day : rates.half;
+  const formula = "Avresa " + first + " kr + hemkomst " + last + " kr";
   let lodging = 0;
   if (v.lodging === "actual" && positive(v.cost)) lodging = moneyRound(+v.cost);
   else if (v.lodging === "flat") lodging = rates.night;

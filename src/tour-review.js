@@ -127,6 +127,7 @@ function hideSuggestion(id) {
 }
 function saveReviewedTour(t, group) {
   return update("Turen har sparats.", () => {
+    keepConfirmedRoutes(null, t);
     t.id = nextId(db.tours);
     db.tours.push(t);
     // Behåll passens egna tider, raster, reseuppgifter och bekräftelser.

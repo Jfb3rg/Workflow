@@ -10,6 +10,7 @@ const context = {
   },
   Date,
   URL,
+  foreignRates: JSON.parse(fs.readFileSync("src/foreign.json", "utf8")),
 };
 const { run, annual, overlap, init, rates, draft, report } = vm.runInNewContext(
   fs.readFileSync("src/jobs.js", "utf8") +
@@ -513,4 +514,123 @@ test("En äldre ofullständig avvikelse behåller turens resevillkor", () => {
     tours: [{ id: 1, travel: { homeKm: "30" } }],
   });
   assert.equal(report().trips, 300);
+});
+
+const norway = {
+  service: "abroad",
+  country: "Norge",
+  outbound: "20:00",
+  inbound: "04:30",
+};
+test("En utresa och en hemresa, med nytt landsval för varje dag 06–24", () => {
+  init(2026, {});
+  const night = { start: "19:00", end: "07:00" };
+  const abroad = (change = {}, pass = {}) =>
+    calc(
+      { ...norway, depart: "19:00", back: "07:00", ...change },
+      { ...night, ...pass },
+    ).service;
+  const mixed = abroad();
+  assert.equal(mixed.total, 527 + 150);
+  assert.match(mixed.reason, /Norge 527 kr.*Sverige 150 kr/);
+  assert.equal(abroad({ outbound: "23:00" }).total, 300);
+  assert.equal(abroad({ inbound: "06:45" }).total, 1054);
+  assert.equal(
+    abroad({ outbound: "23:00", inbound: "06:45" }).total,
+    150 + 527,
+  );
+  assert.equal(
+    abroad({ outbound: "00:15", inbound: "06:45" }).total,
+    150 + 527,
+  );
+  assert.equal(abroad({ inbound: "06:45", lodging: "flat" }).total, 1054 + 527);
+  assert.equal(abroad({ lodging: "flat" }).state, "gold");
+  assert.equal(abroad({ lodging: "actual", cost: "195" }).total, 677 + 195);
+  assert.equal(
+    abroad({ depart: "11:00", outbound: "12:00" }, { start: "11:00" }).total,
+    1054 + 150,
+  );
+  assert.equal(
+    abroad({ depart: "12:00", outbound: "12:30" }, { start: "12:00" }).total,
+    527 + 150,
+  );
+  assert.equal(abroad({ country: "Danmark" }).total, 613 + 150);
+  assert.equal(abroad({}, { d: "2025-01-03" }).total, 547.5 + 145);
+  assert.equal(
+    run(
+      { ...p, d: "2027-01-03" },
+      { ...v, ...norway, back: "07:00" },
+      "2028-01-01T10:00",
+    ).service.total,
+    635.5 + 150,
+  );
+});
+test("Utrikes undantag kräver granskning utan att stoppa 2.1", () => {
+  init(2026, {});
+  for (const override of [
+    { country: "" },
+    { country: "Okänt" },
+    { complexTrip: true },
+    { inbound: "" },
+    { outbound: "12:00" },
+    { outbound: "05:00" },
+    { inbound: "07:10" },
+    { outbound: "20:45" },
+    { inbound: "06:30" },
+    { back: "06:00" },
+    { inbound: "20:00" },
+    { meals: "lunch" },
+    { allowance: "partial" },
+  ]) {
+    const x = calc({ ...norway, back: "07:00", ...override });
+    assert.equal(x.service.state, "gold", JSON.stringify(override));
+    assert.equal(x.service.total, 0);
+    assert.equal(x.commute.total, 160);
+  }
+  for (const override of [
+    { homeKm: "50" },
+    { baseKm: "50" },
+    { back: "05:59" },
+    { service: "no" },
+  ])
+    assert.equal(calc({ ...norway, ...override }).service.total, 0);
+  for (const code of ["TB", "KO", "SJ", "LE"])
+    assert.equal(calc(norway, { code }).service.total, 0);
+});
+test("Egen utrikesresa, turens gränstider, avvikelse och låsta belopp", () => {
+  const t = { id: 1, travel: norway };
+  const item = { ...p, t: 1 };
+  init(2026, { tours: [t], passes: [item] });
+  const a = report();
+  assert.equal(a.trips, 677);
+  assert.ok(a.sources.some((x) => x.label.includes("Normalbelopp")));
+  init(2026, { tours: [t], passes: [{ ...item, route: { service: "yes" } }] });
+  assert.equal(report().trips, 300);
+  init(2026, {
+    tours: [t],
+    passes: [{ ...item, route: { ...norway, country: "Danmark" } }],
+  });
+  assert.equal(report().trips, 763);
+  init(2026, { locked: [2026], reports: { 2026: a }, passes: [p] });
+  assert.equal(report().trips, 677);
+  init(2028, {
+    rules: {
+      2028: {
+        verified: true,
+        day: 300,
+        half: 150,
+        night: 150,
+        perMil: 25,
+        threshold: 15000,
+      },
+    },
+  });
+  const x = run(
+    { ...p, d: "2028-01-03" },
+    { ...v, ...norway, back: "07:00" },
+    "2029-01-02T10:00",
+  );
+  assert.equal(x.service.state, "gold");
+  assert.match(x.service.reason, /normalbelopp/);
+  init(2026, {});
 });

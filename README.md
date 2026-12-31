@@ -2,7 +2,7 @@
 
 Svensk schemakalender för Unraid och Docker. Importera ett månadsschema från Medvind, granska arbetspass och följ arbetstid, övertid och frånvaro. Schemat sparas på din egen server.
 
-**Förhandsversion.** För inkomståren 2025, 2026 och 2027 finns belopp inlagda. Du kan lägga till fler år, granska arbetsresor och inrikes tjänsteresor samt hämta ett preliminärt underlag som PDF.
+**Förhandsversion.** För inkomståren 2025, 2026 och 2027 finns belopp inlagda. Du kan lägga till fler år, granska arbetsresor och tjänsteresor i Sverige och utomlands samt hämta ett preliminärt underlag som PDF.
 
 [Senaste utgåvan](https://github.com/Jfb3rg/Workflow/releases/latest) · [MIT-licens](LICENSE) · [Unraid-mall](unraid/workflow.xml) · [Installationsskript](install-unraid.sh) · [Docker-avbild](https://github.com/Jfb3rg/Workflow/pkgs/container/workflow)
 
@@ -149,6 +149,18 @@ I **Årsunderlag → 2.2** ser du antalet resor per belopp. Öppna sammanställn
 
 **Årsunderlag** visar hur beloppen räknats ut. En uppskattad bilkostnad utan angivet bilvillkor visas separat. Välj **Hämta PDF** för ett preliminärt underlag med månadsbelopp, beräkningar per arbetspass och klickbara källor. Du kan låsa avslutade år. Låsta belopp sparas tills du låser upp året igen.
 
+### Utrikes tjänsteresor
+
+**Inrikes** är förvalt. Under **Nytt pass**, **Ändra pass** eller **Turer** väljer du **Utrikes** och anger land och gränstider i svensk tid. [Se ett fiktivt exempel med en nattkörning](docs/utrikes.png). Tidslinjen visar hela resan. **Ingen resa** stänger bara av punkt 2.2 för passet.
+
+En sparad tur ger samma förval till nya pass, även när de importeras från PDF och matchar turen. När en tur ändras till eller från utrikes behåller redan bekräftade pass sitt tidigare reseval. Vill du rätta en enstaka resa kan du ändra den på passet eller under **Årsunderlag**.
+
+För ett pass med en övernattning och en gränspassage ut och tillbaka jämför WorkFlow vistelsetiden under tjänsteresan kl. 06–24 i Sverige och i det andra landet för varje resdag. Därför kan avresedagen och hemkomstdagen få olika belopp. Halv dag gäller vid avresa kl. 12 eller senare respektive hemkomst senast kl. 19. Kontrollera övriga avdragsvillkor innan du deklarerar.
+
+Öppna raden för fria måltider och traktamente om du behöver ändra dessa. Vid fria måltider, utbetalt traktamente, lika lång tid i två länder eller saknat landsbelopp markeras resan för granskning. Markera **Färja, flyg eller fler gränspassager** om resan är mer komplicerad. I dessa fall lämnas beloppet utanför den automatiska summeringen för 2.2. Arbetsresor i 2.1 räknas separat.
+
+Beloppen i `src/foreign.json` följer Skatteverkets tabeller för [2025](https://www.skatteverket.se/privat/skatter/arbeteochinkomst/traktamente/utlandstraktamente/2025.4.1522bf3f19aea8075ba3179.html), [2026](https://www.skatteverket.se/privat/skatter/arbeteochinkomst/traktamente/utlandstraktamente/2026.4.57256371a2661eba5b3d3.html) och [2027](https://www.skatteverket.se/utlandstraktamente) i den ordningen. De används lokalt. Egna svenska årsbelopp lägger inte till nya utlandstabeller. Läs mer om [vistelse i fler än ett land](https://www.skatteverket.se/download/18.1522bf3f19aea8075ba32f7/1765962793651/traktamenten-och-andra-kostnadsersattningar-skv354-utgava-36.pdf#page=6) och [avdrag utan dagtraktamente](https://www.skatteverket.se/download/18.1522bf3f19aea8075ba32f7/1765962793651/traktamenten-och-andra-kostnadsersattningar-skv354-utgava-36.pdf#page=12).
+
 ### Källor
 
 I **Årsunderlag** finns direktlänkar för 2.1 (arbetsresor och skiftarbete) och 2.2 (tjänsteresor och traktamente). Välj inkomstår för att se eventuell årsspecifik broschyr. För 2025 och 2026 öppnas respektive års SKV 354 på sidan 11 i PDF-läsare som stöder sidlänkar. Skatteverkets webbsidor uppdateras löpande, så kontrollera vilket år beloppen gäller. Länkarna öppnas i en ny flik och innehåller inga schemauppgifter.
@@ -177,7 +189,7 @@ Vid avbrott kan du köra om arbetsflödet **Bygg och publicera WorkFlow** på `m
 
 Kör `python3 -m unittest discover -s tests` för schematolkning och installation. Kör `node --test tests/travel.test.js` för resorna. Kör `python3 assemble.py` efter `npm ci` och sedan `python3 tests/overview_browser.py` för att testa översikten i Playwright med Chromium. Det testet använder en simulerad server.
 
-För övriga webbläsarprov används Playwright med Chromium och en separat tom testcontainer som publicerar port 8717 på 127.0.0.1:18717. Kör `python3 tests/smoke.py` mot den tillfälliga containern. Kör även `python3 tests/travel_browser.py` i en egen tom testcontainer med pdftotext installerat på testvärden. Kör `python3 tests/years_browser.py` med pypdf för att kontrollera egna år, PDF-länkar och låsta belopp i ytterligare en tom testcontainer. Kör `python3 tests/backup_browser.py` i en egen tom testcontainer med en skrivbar testmapp på `/backup`. Kör även `python3 tests/jobs_browser.py` i en egen tom testcontainer för jobbfilter, månadsrensning och återställning. Använd var sin tom testcontainer för `python3 tests/tours_browser.py` och `python3 tests/multi_browser.py` för att testa turförslag, flerfilsimport, statistik och uppdelningen av 2.2. Testerna skapar ett tillfälligt lösenord och fiktiva pass.
+För övriga webbläsarprov används Playwright med Chromium och en separat tom testcontainer som publicerar port 8717 på 127.0.0.1:18717. Kör `python3 tests/smoke.py` mot den tillfälliga containern. Prova utrikesresor från import till låst års-PDF med `python3 tests/abroad_browser.py` i en egen tom testcontainer med pypdf på testvärden. Kör även `python3 tests/travel_browser.py` i en egen tom testcontainer med pdftotext installerat på testvärden. Kör `python3 tests/years_browser.py` med pypdf för att kontrollera egna år, PDF-länkar och låsta belopp i ytterligare en tom testcontainer. Kör `python3 tests/backup_browser.py` i en egen tom testcontainer med en skrivbar testmapp på `/backup`. Kör även `python3 tests/jobs_browser.py` i en egen tom testcontainer för jobbfilter, månadsrensning och återställning. Använd var sin tom testcontainer för `python3 tests/tours_browser.py` och `python3 tests/multi_browser.py` för att testa turförslag, flerfilsimport, statistik och uppdelningen av 2.2. Testerna skapar ett tillfälligt lösenord och fiktiva pass.
 
 ## Licens
 

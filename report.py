@@ -200,7 +200,12 @@ def create_report(a):
             page()
         line(f"{row['d']}   {row['times']}   {row['title']}", 11, ink, True)
         v = row.get("travel") or {}
-        if v.get("service") == "yes" and row["service"]["state"] in (
+        if v.get("service") == "abroad":
+            route = "Flera passager eller färja/flyg" if v.get("complexTrip") else (
+                f"Ut ur Sverige {v.get('outbound', '')} · tillbaka {v.get('inbound', '')} (svensk tid)"
+            )
+            line(f"Utrikes · {v.get('country', '')} · {route}", 10, muted)
+        if v.get("service") in ("yes", "abroad") and row["service"]["state"] in (
             "green",
             "estimate",
         ):

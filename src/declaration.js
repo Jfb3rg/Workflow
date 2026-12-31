@@ -91,16 +91,11 @@ function showUsual(id) {
 function travelFields(v, actual) {
   const { num, choice } = travelInputs(v);
   const pair = (a, b) => '<div class="pair">' + a + b + "</div>";
-  const maybe = [
-    ["", "Kontrollera"],
-    ["yes", "Ja"],
-    ["no", "Nej"],
-  ];
   return (
     '<div class="stack travel-fields"><h3>2.1 · Till och från arbetet</h3>' +
     commuteFields(v) +
-    "<hr><h3>2.2 · Tjänsteresa i Sverige</h3>" +
-    choice("service", "Inrikes tjänsteresa", maybe) +
+    "<hr>" +
+    (actual ? tripPicker(v) : "") +
     (actual
       ? '<details class="tour-travel special-trip"><summary>Andra tider, avstånd eller kostnader</summary><div class="stack">'
       : "<small>Lämna tiderna tomma för att följa passet enligt din profil.</small>") +
@@ -121,12 +116,6 @@ function travelFields(v, actual) {
       num("homeKm", "Från hemmet, km"),
       num("baseKm", "Från tjänstestället, km"),
     ) +
-    choice("allowance", "Traktamente", allowanceOptions) +
-    choice("meals", "Fria måltider", [
-      ["", "Kontrollera"],
-      ["none", "Inga"],
-      ["free", "Ja · manuell kontroll"],
-    ]) +
     choice("lodging", "Logi", [
       ["", "Kontrollera"],
       ["none", "Ingen egen kostnad"],
@@ -153,16 +142,13 @@ function filterTravelFields(f) {
   const hint = f.querySelector(".carHint");
   if (hint) hint.hidden = c.method.value !== "estimate" || c.legs.value === "0";
   if (!c.service) return;
-  const noTrip = c.service.value !== "yes";
+  const noTrip = !["yes", "abroad"].includes(c.service.value);
   const special = f.querySelector(".special-trip");
   if (special) special.hidden = noTrip;
-  hide(
-    ["place", "purpose", "nextDay", "allowance", "meals", "lodging"],
-    noTrip,
-  );
+  hide(["place", "purpose", "nextDay", "lodging"], noTrip);
   hide(["cost"], noTrip || c.lodging.value !== "actual");
   for (const el of f.querySelectorAll(
-    ".travel-fields .pair,.travel-fields small",
+    ".travel-fields .pair:not(.tripPicker *),.travel-fields small:not(.tripPicker *)",
   ))
     el.style.display = noTrip ? "none" : "";
 }
@@ -192,7 +178,7 @@ function tourDefaults(t, id = jobId(t)) {
 function travelDraft(p) {
   const t = matchedTour(p);
   if (p.previousTravel && !p.travel) return p.previousTravel;
-  const defaults = tourDefaults(t, jobId(p));
+  const defaults = { ...tourDefaults(t, jobId(p)), ...p.route };
   // Äldre sparade avvikelser kan sakna fält. Behåll uttryckliga val och tider.
   const draft = p.travel
     ? withCommute({ ...defaults, ...p.travel }, defaults)
@@ -285,6 +271,7 @@ function showTravel(p) {
       ),
     B("close", "Avbryt") + submit("Spara avvikelse"),
   );
+  initTrip($("#edit"));
   filterTravelFields($("#edit"));
   previewTravel();
 }
@@ -293,7 +280,7 @@ function previewTravel() {
     p = find(f.dataset.id);
   const x = travelResult(
     p,
-    Object.fromEntries(new FormData(f)),
+    { ...Object.fromEntries(new FormData(f)), ...getTrip(f) },
     stockholmNow(),
     severalPasses(p, true),
   );
@@ -354,7 +341,12 @@ function annualReport() {
   return {
     year,
     rule: yearRule(year) ?? null,
-    sources: yearSources(year, yearRule(year)),
+    sources: yearSources(
+      year,
+      yearRule(year),
+      false,
+      items.some((x) => x.travel?.service === "abroad"),
+    ),
     items,
     ...a,
     threshold: rates?.threshold,
@@ -475,7 +467,14 @@ function monthSection(a, m, i) {
   ${entries
     .map((x) => {
       const action = x.off || !x.done ? "pass:" : "trip:";
-      const title = esc(x.d + " · " + x.title + " · " + x.times);
+      const title = esc(
+        x.d +
+          " · " +
+          x.title +
+          " · " +
+          x.times +
+          (x.travel?.service === "abroad" ? " · " + x.travel.country : ""),
+      );
       return `<div class="tax-row">
       ${db.locked.includes(year) ? "<b>" + title + "</b>" : B(action + x.id, title, "chevron-right", "link")}
       ${x.off ? tag("Frånvaro eller ledighet", "muted") : resultLine("2.1", x.commute) + resultLine("2.2", x.service)}
